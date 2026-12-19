@@ -6,6 +6,7 @@
 import type { DataType, FieldDescriptor } from '../../shared/fields';
 import { matchOption, type OptionItem } from '../../core/options';
 import { fieldRng } from '../../core/rng';
+import type { MatchOptionOptions } from '../../core/options';
 import { compactText } from '../../shared/text';
 import type { FillOutcome, FillStrategy, StrategyContext } from '../strategy';
 import { ok, skipped, unknown } from '../strategy';
@@ -88,7 +89,18 @@ export class RadioStrategy implements FillStrategy {
       if (available.length === 0) return Promise.resolve(skipped('disabled'));
 
       let chosen: RadioOption | undefined;
-      if (ctx.dataType === 'gender' || ctx.dataType === 'title') {
+      if (ctx.ruleApplied === true && ctx.generated !== null) {
+        // User rule: the preferred option must match strictly (text or value attribute);
+        // a rule never falls back to an arbitrary option.
+        const items: OptionItem[] = options.map((o) => {
+          const item: OptionItem = { text: o.text, disabled: o.disabled };
+          if (o.valueAttr !== undefined) item.valueAttr = o.valueAttr;
+          return item;
+        });
+        const match = matchOption(items, ctx.generated, ctx.dataType, { noFallback: true });
+        if (match.kind === 'matched') chosen = options[match.index];
+        if (!chosen) return Promise.resolve(skipped(match.kind === 'no_options' ? 'no_options' : 'option_not_found'));
+      } else if (ctx.dataType === 'gender' || ctx.dataType === 'title') {
         if (ctx.choiceKind === 'persona' && ctx.generated !== null) {
           // Persona-linked group: strict semantic match on option text and value attribute.
           const items: OptionItem[] = options.map((o) => {
@@ -97,7 +109,7 @@ export class RadioStrategy implements FillStrategy {
             return item;
           });
           const preferred = ctx.dataType === 'title' && ctx.titleFromPersona !== undefined ? ctx.titleFromPersona : ctx.generated;
-          const match = matchOption(items, preferred, ctx.dataType);
+          const match = matchOption(items, preferred, ctx.dataType, { noFallback: true } satisfies MatchOptionOptions);
           if (match.kind === 'matched') chosen = options[match.index];
           if (!chosen) return Promise.resolve(skipped('option_not_found'));
         } else {

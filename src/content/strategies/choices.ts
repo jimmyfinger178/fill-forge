@@ -1,6 +1,6 @@
 // Checkbox (consent) and native <select> strategies.
 import type { DataType, FieldDescriptor } from '../../shared/fields';
-import { matchOption, normalizeOptionText, type OptionItem } from '../../core/options';
+import { matchOption, normalizeOptionText, type MatchOptionOptions, type OptionItem } from '../../core/options';
 import type { FillOutcome, FillStrategy, StrategyContext } from '../strategy';
 import { ok, skipped, unknown } from '../strategy';
 import { checkCheckbox, selectOptionIndex } from '../dom/write';
@@ -15,7 +15,9 @@ export class CheckboxStrategy implements FillStrategy {
   }
 
   fill(ctx: StrategyContext): Promise<FillOutcome> {
-    if (ctx.checked !== true) return Promise.resolve(skipped('unsupported_control', 'Флажок не отмечен профилем'));
+    if (ctx.checked !== true) {
+      return Promise.resolve(skipped('unsupported_control', ctx.ruleApplied === true ? 'Флажок не отмечен правилом' : 'Флажок не отмечен профилем'));
+    }
     try {
       const result = checkCheckbox(ctx.candidate.element);
       if (!result.checked) {
@@ -52,13 +54,18 @@ function selectItems(select: Element): OptionItem[] {
  * (country, card brand, month/year/day, gender, title) return `not_found` instead of
  * guessing when no option matches.
  */
-export function chooseSelectOption(select: Element, preferred: string | null, dataType: DataType): SelectChoice {
-  const options = Array.from((select as HTMLSelectElement).options ?? []);
+export function chooseSelectOption(
+  select: Element,
+  preferred: string | null,
+  dataType: DataType,
+  options: MatchOptionOptions = {},
+): SelectChoice {
+  const optionsList = Array.from((select as HTMLSelectElement).options ?? []);
   const items = selectItems(select);
-  const match = matchOption(items, preferred, dataType);
+  const match = matchOption(items, preferred, dataType, options);
   if (match.kind === 'no_options') return { kind: 'no_options' };
   if (match.kind === 'not_found') return { kind: 'not_found' };
-  const option = options[match.index];
+  const option = optionsList[match.index];
   return {
     kind: 'matched',
     index: match.index,
@@ -76,7 +83,8 @@ export class NativeSelectStrategy implements FillStrategy {
 
   fill(ctx: StrategyContext): Promise<FillOutcome> {
     try {
-      const choice = chooseSelectOption(ctx.candidate.element, ctx.generated, ctx.dataType);
+      // A user rule must match an option exactly or semantically; it never falls back.
+      const choice = chooseSelectOption(ctx.candidate.element, ctx.generated, ctx.dataType, { noFallback: ctx.ruleApplied === true });
       if (choice.kind === 'no_options') return Promise.resolve(skipped('no_options'));
       if (choice.kind === 'not_found') return Promise.resolve(skipped('option_not_found'));
       const result = selectOptionIndex(ctx.candidate.element, choice.index);

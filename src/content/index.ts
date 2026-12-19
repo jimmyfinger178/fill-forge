@@ -14,6 +14,7 @@ import {
   isDomainConfirmed,
   loadSettings,
   normalizeHostname,
+  rulesForDomain,
   saveSettings,
   StorageError,
   type KeyValueArea,
@@ -122,7 +123,7 @@ async function handleFill(request: FillRequest): Promise<ContentResponse> {
   const confirmed = isDomainConfirmed(settings, hostname);
 
   if (confirmed) {
-    return runFill(catalog, hostname, profileId, seed);
+    return runFill(catalog, hostname, profileId, seed, settings);
   }
 
   if (request.origin === 'popup') {
@@ -142,17 +143,18 @@ function showConfirmOverlay(catalog: CoreCatalog, hostname: string, profileId: s
     onConfirm: () => {
       void (async () => {
         const area = storageArea();
+        let nextSettings = settings;
         if (area) {
           try {
-            const next = confirmDomain(settings, hostname);
-            await saveSettings(area, next);
+            nextSettings = confirmDomain(settings, hostname);
+            await saveSettings(area, nextSettings);
           } catch {
             // If the confirmation cannot be persisted, forget the click: the next run must stay safe.
             return;
           }
         }
         sendNotification({ type: 'ff:confirmed', hostname });
-        await runFill(catalog, hostname, profileId, seed);
+        await runFill(catalog, hostname, profileId, seed, nextSettings);
       })();
     },
     onCancel: () => {
@@ -161,7 +163,7 @@ function showConfirmOverlay(catalog: CoreCatalog, hostname: string, profileId: s
   });
 }
 
-async function runFill(catalog: CoreCatalog, hostname: string, profileId: string, seed: string): Promise<ContentResponse> {
+async function runFill(catalog: CoreCatalog, hostname: string, profileId: string, seed: string, settings: Settings): Promise<ContentResponse> {
   filling = true;
   try {
     const strategies = createStrategyRegistry();
@@ -173,6 +175,7 @@ async function runFill(catalog: CoreCatalog, hostname: string, profileId: string
       profileId,
       seed,
       isDomainConfirmed: (host) => host === hostname,
+      rules: rulesForDomain(settings, hostname),
       timeouts: DEFAULT_ENGINE_TIMEOUTS,
     });
     sendNotification({ type: 'ff:report', report });

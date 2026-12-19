@@ -20,6 +20,8 @@ export interface StrategyContext {
   choiceKind?: 'persona' | 'free';
   /** Persona salutation for title radio groups (persona-linked). */
   titleFromPersona?: string;
+  /** True when the value comes from a user rule: list options must match it strictly. */
+  ruleApplied?: boolean;
   /** Seed and profile for deterministic radio choices (the field stream is derived from them). */
   seed: string;
   profileId: string;

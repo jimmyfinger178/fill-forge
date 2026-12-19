@@ -31,6 +31,7 @@ export const REASON_TEXT: Record<ReasonCode, string> = {
   unreachable_frame: 'Содержимое фрейма недоступно',
   domain_not_confirmed: 'Домен не подтверждён',
   unknown_error: 'Непредвиденная ошибка',
+  rule_invalid: 'Правило поля не может быть применено',
 };
 
 export const PROFILE_TITLE_FALLBACK = 'Профиль';

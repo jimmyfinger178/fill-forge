@@ -93,6 +93,7 @@ function renderReport(report: FillReport, session: FillReport | null): HTMLEleme
       );
       const metaParts: string[] = [];
       if (field.dataType) metaParts.push(`тип: ${field.dataType}`);
+      if (field.source === 'rule') metaParts.push('источник: правило');
       if (field.frame === 'iframe') metaParts.push('iframe');
       const reasonText = REASON_TEXT[field.reason] ?? field.reason;
       const reason = field.detail ? `${reasonText} — ${field.detail}` : reasonText;

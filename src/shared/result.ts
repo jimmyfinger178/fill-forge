@@ -48,7 +48,9 @@ export type ReasonCode =
   /** Домен не подтверждён пользователем. */
   | 'domain_not_confirmed'
   /** Непредвиденная ошибка при обработке поля. */
-  | 'unknown_error';
+  | 'unknown_error'
+  /** Правило поля ссылается на недоступный генератор или некорректно. */
+  | 'rule_invalid';
 
 export type UserErrorCode =
   | 'no_active_tab'
@@ -71,6 +73,8 @@ export interface FieldReport {
   reason: ReasonCode;
   detail?: string;
   frame: 'top' | 'iframe';
+  /** Set to 'rule' when the value was produced by a user rule (never contains the value). */
+  source?: 'rule';
 }
 
 export interface FillCounts {

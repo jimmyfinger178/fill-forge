@@ -323,7 +323,17 @@ function containsWord(text: string, word: string): boolean {
  * 4. Other types accept a word-boundary partial match, then fall back to the first real
  *    option with `fallback: true`.
  */
-export function matchOption(options: readonly OptionItem[], preferred: string | null, dataType: DataType): OptionMatch {
+export interface MatchOptionOptions {
+  /** Rule-driven match: only a real exact/semantic/partial match is accepted, never the first usable fallback. */
+  noFallback?: boolean;
+}
+
+export function matchOption(
+  options: readonly OptionItem[],
+  preferred: string | null,
+  dataType: DataType,
+  matchOptions: MatchOptionOptions = {},
+): OptionMatch {
   const usable: UsableOption[] = [];
   options.forEach((option, index) => {
     if (option.disabled === true) return;
@@ -359,9 +369,11 @@ export function matchOption(options: readonly OptionItem[], preferred: string | 
     const firstWord = target.split(' ')[0] ?? target;
     const partial = usable.find((o) => containsWord(o.text, target) || (firstWord.length >= 3 && containsWord(o.text, firstWord)));
     if (partial) return { kind: 'matched', index: partial.index, fallback: false };
-  } else if (strict) {
+  } else if (strict || matchOptions.noFallback === true) {
     return { kind: 'not_found' };
   }
+
+  if (matchOptions.noFallback === true) return { kind: 'not_found' };
 
   const first = usable[0];
   return first ? { kind: 'matched', index: first.index, fallback: true } : { kind: 'no_options' };

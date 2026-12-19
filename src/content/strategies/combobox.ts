@@ -93,7 +93,7 @@ type ComboboxChoice =
   | { kind: 'no_options' }
   | { kind: 'not_found' };
 
-function findMatchingOption(options: readonly Element[], preferred: string | null, dataType: DataType): ComboboxChoice {
+function findMatchingOption(options: readonly Element[], preferred: string | null, dataType: DataType, noFallback: boolean): ComboboxChoice {
   if (options.length === 0) return { kind: 'no_options' };
   const items: OptionItem[] = options.map((option) => {
     const item: OptionItem = { text: option.textContent ?? '' };
@@ -102,7 +102,7 @@ function findMatchingOption(options: readonly Element[], preferred: string | nul
     if (option.getAttribute('aria-disabled') === 'true') item.disabled = true;
     return item;
   });
-  const match = matchOption(items, preferred, dataType);
+  const match = matchOption(items, preferred, dataType, { noFallback });
   if (match.kind !== 'matched') return match;
   const option = options[match.index];
   return option ? { kind: 'matched', option, fallback: match.fallback } : { kind: 'no_options' };
@@ -182,7 +182,7 @@ export class AriaComboboxStrategy implements FillStrategy {
     }
 
     // 5. Choose an option semantically (synonyms, formats) by visible text; placeholders are never clicked.
-    const match = findMatchingOption(options, ctx.generated, ctx.dataType);
+    const match = findMatchingOption(options, ctx.generated, ctx.dataType, ctx.ruleApplied === true);
     if (match.kind === 'no_options') {
       pressEscape(trigger);
       return skipped('no_options', 'В открытом списке нет доступных вариантов');

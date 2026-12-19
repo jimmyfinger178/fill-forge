@@ -3,11 +3,15 @@
 import { buildPlan } from '../core/plan/plan';
 import type { CoreCatalog } from '../core/catalog';
 import type { Registry } from '../core/registry';
+import type { DataType } from '../shared/fields';
 import type { FillCounts, FillReport, FieldReport, ReasonCode } from '../shared/result';
 import { countStatuses } from '../shared/result';
+import { resolveRuleValue } from '../core/rules/apply';
+import type { FieldRule } from '../core/rules/model';
 import { discoverFields, type DiscoveryOptions } from './discover';
 import { mountBadge, type OverlayController } from './overlay';
 import type { Candidate } from './model';
+import { matchRules } from './rules';
 import { findStrategy } from './strategies/index';
 import type { FillOutcome, FillStrategy } from './strategy';
 import { ok, skipped, unknown } from './strategy';
@@ -30,6 +34,8 @@ export interface FillPageRequest {
   seed: string;
   /** True only after the user explicitly confirmed this domain. */
   isDomainConfirmed: (hostname: string) => boolean;
+  /** Active user rules for this domain (already sanitized). */
+  rules?: readonly FieldRule[];
   now?: () => number;
   timeouts?: Partial<EngineTimeouts>;
   discovery?: DiscoveryOptions;
@@ -69,7 +75,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, _label: string): Promis
   });
 }
 
-function fieldReport(candidate: Candidate, dataType: string | null, outcome: FillOutcome): FieldReport {
+function fieldReport(candidate: Candidate, dataType: string | null, outcome: FillOutcome, source?: 'rule'): FieldReport {
   const base: FieldReport = {
     fieldKey: candidate.key,
     label: candidate.label,
@@ -78,7 +84,22 @@ function fieldReport(candidate: Candidate, dataType: string | null, outcome: Fil
     reason: outcome.reason,
     frame: candidate.frame,
   };
-  return outcome.detail !== undefined ? { ...base, detail: outcome.detail } : base;
+  const withDetail = outcome.detail !== undefined ? { ...base, detail: outcome.detail } : base;
+  return source !== undefined ? { ...withDetail, source } : withDetail;
+}
+
+/** Strategy-level data type for a rule on an unclassified field (the report keeps null). */
+function ruleStrategyDataType(candidate: Candidate): DataType {
+  const control = candidate.descriptor.control;
+  if (control === 'radio') return 'choice';
+  if (control === 'checkbox') return 'consent';
+  return 'text';
+}
+
+/** Fixed-rule truthiness for consent checkboxes. */
+function ruleChecksBox(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  return normalized === 'true' || normalized === '1' || normalized === 'on' || normalized === 'yes' || normalized === 'да';
 }
 
 function guardToOutcome(candidate: Candidate): FillOutcome {
@@ -119,6 +140,10 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
       plan = null;
     }
 
+    // 2b. User rules are matched before anything is written. Guards are checked first below,
+    // so a rule can fill an unclassified field but never bypasses a guard.
+    const rules = matchRules(discovery.candidates, request.rules ?? []);
+
     // 3. Show the visible test-data indicator before touching anything.
     if (!request.silent) {
       try {
@@ -134,11 +159,63 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
       const candidate = discovery.candidates[i];
       if (!candidate) continue;
       const planned = plan?.fields[i] ?? null;
+      const rule = rules[i] ?? null;
       const dataType = planned?.dataType ?? null;
 
       try {
+        // Guards always win: a rule never fills a CAPTCHA, hidden, disabled or readonly field.
         if (candidate.guard !== null) {
           fields.push(fieldReport(candidate, dataType, guardToOutcome(candidate)));
+          continue;
+        }
+        if (rule) {
+          const resolved = resolveRuleValue(request.catalog, rule, {
+            profileId: request.profileId,
+            seed: request.seed,
+            descriptor: candidate.descriptor,
+            now: startedAt,
+          });
+          if (!resolved.ok) {
+            fields.push(fieldReport(candidate, dataType, skipped('rule_invalid'), 'rule'));
+            continue;
+          }
+          // Destructuring keeps the write-only scanner honest: this is a rule value, never a page value.
+          const { value: ruleValue } = resolved;
+          const strategyDataType = dataType ?? ruleStrategyDataType(candidate);
+          const strategy = findStrategy(request.strategies, candidate, strategyDataType);
+          if (!strategy) {
+            fields.push(fieldReport(candidate, dataType, skipped('unsupported_control'), 'rule'));
+            continue;
+          }
+          if (now() >= deadlineAt) {
+            fields.push(fieldReport(candidate, dataType, unknown('deadline_exceeded'), 'rule'));
+            continue;
+          }
+          const isCheckbox = strategyDataType === 'consent' && candidate.descriptor.control === 'checkbox';
+          const ctx = {
+            candidate,
+            dataType: strategyDataType,
+            generated: isCheckbox ? null : ruleValue,
+            checked: isCheckbox ? ruleChecksBox(ruleValue) : (planned?.checked ?? null),
+            ...(planned?.choiceKind !== undefined ? { choiceKind: planned.choiceKind } : {}),
+            ...(planned?.titleFromPersona !== undefined ? { titleFromPersona: planned.titleFromPersona } : {}),
+            ruleApplied: true,
+            seed: request.seed,
+            profileId: request.profileId,
+            deadlineAt: strategy.id === 'aria-combobox' ? Math.min(deadlineAt, now() + timeouts.comboboxMs) : deadlineAt,
+            now,
+          };
+          let outcome: FillOutcome;
+          try {
+            outcome = await withTimeout(strategy.fill(ctx), timeouts.totalMs + 500, 'strategy');
+          } catch (error) {
+            if (error instanceof StrategyTimeout) {
+              outcome = unknown(remaining(now, deadlineAt) <= 0 ? 'deadline_exceeded' : 'widget_timeout');
+            } else {
+              outcome = unknown('unknown_error', error instanceof Error ? error.message : undefined);
+            }
+          }
+          fields.push(fieldReport(candidate, dataType, outcome, 'rule'));
           continue;
         }
         if (!planned || dataType === null) {

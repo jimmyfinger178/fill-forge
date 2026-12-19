@@ -1,19 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeRuleSetForDomain,
   confirmDomain,
   confirmedDomainList,
   defaultSettings,
+  deleteRuleSet,
   isDomainConfirmed,
   loadLastReport,
   loadSettings,
   normalizeHostname,
   revokeDomain,
+  ruleSetsForDomain,
+  rulesForDomain,
   sanitizeSettings,
   saveLastReport,
+  saveRuleSet,
   saveSettings,
+  setActiveRuleSet,
+  setDomainRules,
+  setLicense,
+  startTrial,
   StorageError,
   type KeyValueArea,
 } from '../src/platform/storage';
+import type { FieldRule } from '../src/core/rules/model';
 import type { FillReport } from '../src/shared/result';
 
 function memoryArea(initial: Record<string, unknown> = {}): KeyValueArea & { data: Record<string, unknown>; failRead?: boolean; failWrite?: boolean } {
@@ -105,6 +115,55 @@ describe('settings storage (local only)', () => {
     expect(normalizeHostname('')).toBe('');
   });
 
+  it('manages named rule sets per domain and resolves the active rules', () => {
+    let settings = defaultSettings();
+    const rule = (key: string, value: string): FieldRule => ({ fieldKey: key, label: key, mode: 'fixed', value, enabled: true });
+    expect(rulesForDomain(settings, 'Example.TEST')).toEqual([]);
+    settings = confirmDomain(settings, 'example.test', 1);
+
+    // Default set: free, unlimited rule count.
+    settings = setDomainRules(settings, 'example.test', [rule('d:a', '1')]);
+    expect(rulesForDomain(settings, 'example.test')).toHaveLength(1);
+    expect(settings.rules['example.test']).toHaveLength(1);
+
+    // Named sets are stored separately and do not touch the default set.
+    settings = saveRuleSet(settings, 'example.test', { id: 'qa', name: 'QA', rules: [rule('d:b', '2')] });
+    settings = saveRuleSet(settings, 'example.test', { id: 'test', name: 'Test', rules: [rule('d:c', '3')] });
+    expect(rulesForDomain(settings, 'example.test')[0]?.fieldKey).toBe('d:a');
+    expect(ruleSetsForDomain(settings, 'example.test')).toHaveLength(2);
+    expect(activeRuleSetForDomain(settings, 'example.test')).toBeNull();
+
+    settings = setActiveRuleSet(settings, 'example.test', 'qa');
+    expect(activeRuleSetForDomain(settings, 'example.test')?.name).toBe('QA');
+    expect(rulesForDomain(settings, 'example.test')[0]?.fieldKey).toBe('d:b');
+    // Updating rules now updates the active named set, not the default one.
+    settings = setDomainRules(settings, 'example.test', [rule('d:b', '22'), rule('d:b2', '23')]);
+    expect(settings.rules['example.test']).toHaveLength(1);
+    expect(rulesForDomain(settings, 'example.test')).toHaveLength(2);
+
+    // Confirmations survive rule-set edits.
+    expect(isDomainConfirmed(settings, 'example.test')).toBe(true);
+
+    // Unknown set id falls back to the default set.
+    settings = setActiveRuleSet(settings, 'example.test', 'nope');
+    expect(activeRuleSetForDomain(settings, 'example.test')).toBeNull();
+    settings = setActiveRuleSet(settings, 'example.test', 'qa');
+    settings = deleteRuleSet(settings, 'example.test', 'qa');
+    expect(activeRuleSetForDomain(settings, 'example.test')).toBeNull();
+    expect(rulesForDomain(settings, 'example.test')[0]?.fieldKey).toBe('d:a');
+    expect(ruleSetsForDomain(settings, 'example.test').map((s) => s.id)).toEqual(['test']);
+  });
+
+  it('starts the one-time trial once and never overwrites its start', () => {
+    let settings = defaultSettings();
+    expect(settings.trialStartedAt).toBeNull();
+    settings = startTrial(settings, 5000);
+    expect(settings.trialStartedAt).toBe(5000);
+    settings = startTrial(settings, 9999);
+    expect(settings.trialStartedAt).toBe(5000);
+    expect(setLicense(settings, null).license).toBeNull();
+  });
+
   it('maps read failures to StorageError(read)', async () => {
     const area = memoryArea();
     area.failRead = true;
@@ -122,7 +181,82 @@ describe('settings storage (local only)', () => {
     await expect(loadLastReport(reader)).rejects.toMatchObject({ kind: 'read' });
   });
 
-  it('stores and restores the last report only when it has the expected shape', async () => {
+  it('migrates v1/v2 settings to v3 preserving confirmedDomains, profile and seed', async () => {
+    const area = memoryArea({
+      'fillforge:settings': {
+        schemaVersion: 1,
+        profileId: 'edge-cases',
+        seed: 'old-seed',
+        confirmedDomains: { 'Example.TEST': 123, bad: 'no' },
+      },
+    });
+    const settings = await loadSettings(area, knownProfile);
+    expect(settings.schemaVersion).toBe(3);
+    expect(settings.profileId).toBe('edge-cases');
+    expect(settings.seed).toBe('old-seed');
+    expect(settings.confirmedDomains).toEqual({ 'example.test': 123 });
+    expect(settings.rules).toEqual({});
+    expect(settings.ruleSets).toEqual({});
+    expect(settings.activeSetId).toEqual({});
+    expect(settings.license).toBeNull();
+    expect(settings.trialStartedAt).toBeNull();
+    expect(area.data['fillforge:settings']).toEqual(settings);
+
+    // A second load is canonical: nothing is rewritten.
+    let writes = 0;
+    const originalSet = area.set.bind(area);
+    area.set = async (items) => {
+      writes++;
+      await originalSet(items);
+    };
+    expect(await loadSettings(area, knownProfile)).toEqual(settings);
+    expect(writes).toBe(0);
+  });
+
+  it('sanitizes rules, rule sets, active set ids and rule counts on read', () => {
+    const validRule = { fieldKey: 'd:email', label: 'Email', mode: 'fixed', value: 'a@example.test', enabled: true };
+    const settings = sanitizeSettings(
+      {
+        schemaVersion: 2,
+        profileId: 'ru-valid',
+        seed: 's',
+        rules: {
+          'Example.TEST': [validRule, validRule, { fieldKey: 'd:bad', label: 'x', mode: 'nope', enabled: true }, { ...validRule, fieldKey: 'd:gen', mode: 'generator', generatorId: 'ru:unknown' }],
+          '': [validRule],
+        },
+        ruleSets: {
+          'example.test': [
+            { id: 'qa', name: 'QA', rules: [validRule], extra: '<script>' },
+            { id: 'qa', name: 'Duplicate', rules: [] },
+            { id: 'default', name: 'Reserved', rules: [] },
+          ],
+          'other.test': 'garbage',
+        },
+        activeSetId: { 'example.test': 'qa', 'other.test': 'missing' },
+      },
+      knownProfile,
+    );
+    expect(Object.keys(settings.rules)).toEqual(['example.test']);
+    // Unknown generator ids in stored data are kept as rules (the engine reports rule_invalid).
+    expect(settings.rules['example.test']?.map((r) => r.fieldKey)).toEqual(['d:email', 'd:gen']);
+    expect(settings.ruleSets['example.test']).toHaveLength(1);
+    expect(settings.ruleSets['example.test']?.[0]).toEqual({ id: 'qa', name: 'QA', rules: [validRule] });
+    expect(settings.ruleSets['example.test']?.[0]).not.toHaveProperty('extra');
+    expect(settings.activeSetId).toEqual({ 'example.test': 'qa' });
+  });
+
+  it('sanitizes the stored license and trial start', () => {
+    const payload = { v: 1, id: 'lic-1', edition: 'pro', name: 'QA', seats: 1, iat: 100, exp: 200 };
+    const key = `FF1-${Buffer.from(JSON.stringify(payload)).toString('base64url')}.c2ln`;
+    const settings = sanitizeSettings({ license: { key, edition: 'pro', exp: 200, payload } }, knownProfile);
+    expect(settings.license).toEqual({ key, edition: 'pro', exp: 200, payload });
+    expect(sanitizeSettings({ license: { key: 'not-a-key', edition: 'pro', exp: 200, payload } }, knownProfile).license).toBeNull();
+    expect(sanitizeSettings({ license: { key, edition: 'team', exp: 200, payload } }, knownProfile).license).toBeNull();
+    expect(sanitizeSettings({ trialStartedAt: 1234.9 }, knownProfile).trialStartedAt).toBe(1234);
+    expect(sanitizeSettings({ trialStartedAt: 'yesterday' }, knownProfile).trialStartedAt).toBeNull();
+  });
+
+  it('stores the last report only when it has the expected shape', async () => {
     const area = memoryArea();
     expect(await loadLastReport(area)).toBeNull();
     const report: FillReport = {
