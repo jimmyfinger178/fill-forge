@@ -24,7 +24,7 @@ export const VALID_TYPES: readonly DataType[] = [
   'kpp', 'bik', 'passport', 'url', 'number', 'date', 'text', 'textarea',
 ];
 
-const VALID_GENERATOR_BY_TYPE: Record<Exclude<DataType, 'consent'>, string> = {
+const VALID_GENERATOR_BY_TYPE: Partial<Record<Exclude<DataType, 'consent'>, string>> = {
   firstName: 'ru:firstName',
   lastName: 'ru:lastName',
   middleName: 'ru:middleName',

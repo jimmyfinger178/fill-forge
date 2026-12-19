@@ -196,6 +196,65 @@ describe('content engine: edge-cases profile', () => {
   });
 });
 
+describe('content engine: contextual labels in grid and table layouts', () => {
+  it('takes a short caption from the previous sibling cell when there is no <label>', () => {
+    mount(`
+      <form>
+        <table>
+          <tr>
+            <td>Card Holder Name:</td>
+            <td><input type="text" autocomplete="cc-name" name="a1" /></td>
+            <td>Security Code:</td>
+            <td><input type="text" autocomplete="cc-csc" name="a2" /></td>
+          </tr>
+          <tr>
+            <td>Card Number:</td>
+            <td><input type="text" autocomplete="cc-number" name="a3" /></td>
+            <td>Expiry Date:</td>
+            <td>
+              <select autocomplete="cc-exp-month" name="a4">
+                <option value="">MM</option><option value="1">01</option><option value="2">02</option>
+                <option value="3">03</option><option value="4">04</option><option value="5">05</option>
+                <option value="6">06</option><option value="7">07</option><option value="8">08</option>
+                <option value="9">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+              </select>
+            </td>
+          </tr>
+        </table>
+        <div id="grid-row">
+          <div class="cell">Phone</div>
+          <div class="cell"><input name="a5" /></div>
+          <div class="cell"><input name="a6" placeholder="no caption" /></div>
+        </div>
+        <input name="a7" />
+      </form>
+    `);
+    const result = discoverFields(document);
+    const byName = (name: string) => result.candidates.find((c) => c.descriptor.name === name)?.descriptor;
+    expect(byName('a1')?.label).toBe('Card Holder Name');
+    expect(byName('a2')?.label).toBe('Security Code');
+    expect(byName('a3')?.label).toBe('Card Number');
+    expect(byName('a4')?.label).toBe('Expiry Date');
+    expect(byName('a5')?.label).toBe('Phone');
+    // Placeholder still wins over a contextual caption, and an input without neighbours keeps its name.
+    expect(byName('a6')?.label).toBe('no caption');
+    expect(byName('a6')?.label).not.toBe('Phone');
+    expect(result.candidates[0]?.guard).toBeNull();
+  });
+
+  it('does not take text from a sibling that contains other fields', () => {
+    mount(`
+      <form>
+        <div class="row"><div class="col">First Name <input name="first_name" /></div><div class="col">Last Name <input name="last_name" /></div></div>
+      </form>
+    `);
+    const result = discoverFields(document);
+    const last = result.candidates.find((c) => c.descriptor.name === 'last_name');
+    expect(last?.descriptor.label).toBe('last_name');
+    expect(result.candidates.find((c) => c.descriptor.name === 'first_name')?.descriptor.label).toBe('first_name');
+  });
+});
+
 describe('content engine: guards and honest skips', () => {
   it('reports disabled, readonly, hidden, file and unsupported fields with reasons and leaves them untouched', async () => {
     mount(`

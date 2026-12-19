@@ -27,7 +27,66 @@ export type DataType =
   | 'date'
   | 'text'
   | 'textarea'
-  | 'consent';
+  | 'consent'
+  // Personal details
+  | 'title'
+  | 'middleInitial'
+  | 'gender'
+  | 'age'
+  | 'birthDay'
+  | 'birthMonth'
+  | 'birthYear'
+  | 'jobTitle'
+  | 'income'
+  // Address parts
+  | 'addressLine1'
+  | 'addressLine2'
+  | 'addressLine3'
+  | 'addressLevel1'
+  | 'addressLevel3'
+  | 'country'
+  | 'countryName'
+  // Phone parts
+  | 'telCountryCode'
+  | 'telNational'
+  | 'telAreaCode'
+  | 'telLocal'
+  | 'telLocalPrefix'
+  | 'telLocalSuffix'
+  // Payment card
+  | 'ccType'
+  | 'ccName'
+  | 'ccGivenName'
+  | 'ccAdditionalName'
+  | 'ccFamilyName'
+  | 'ccNumber'
+  | 'ccExp'
+  | 'ccExpMonth'
+  | 'ccExpYear'
+  | 'ccCsc'
+  | 'ccIssuer'
+  | 'ccSupportPhone'
+  // Vehicle
+  | 'carMake'
+  | 'carModel'
+  | 'carYear'
+  | 'vin'
+  | 'licensePlate'
+  | 'engineNumber'
+  | 'vehicleRegistration'
+  | 'vehicleTitle'
+  | 'insurancePolicy'
+  | 'insuranceCompany'
+  | 'insuranceValidUntil'
+  | 'nextMaintenanceDate'
+  // Identifiers and bank details
+  | 'driverLicense'
+  | 'ssn'
+  | 'iban'
+  | 'swift'
+  | 'bankAccount'
+  | 'usRouting'
+  | 'nationalInsurance';
 
 export const DATA_TYPES: readonly DataType[] = [
   'firstName',
@@ -56,6 +115,59 @@ export const DATA_TYPES: readonly DataType[] = [
   'text',
   'textarea',
   'consent',
+  'title',
+  'middleInitial',
+  'gender',
+  'age',
+  'birthDay',
+  'birthMonth',
+  'birthYear',
+  'jobTitle',
+  'income',
+  'addressLine1',
+  'addressLine2',
+  'addressLine3',
+  'addressLevel1',
+  'addressLevel3',
+  'country',
+  'countryName',
+  'telCountryCode',
+  'telNational',
+  'telAreaCode',
+  'telLocal',
+  'telLocalPrefix',
+  'telLocalSuffix',
+  'ccType',
+  'ccName',
+  'ccGivenName',
+  'ccAdditionalName',
+  'ccFamilyName',
+  'ccNumber',
+  'ccExp',
+  'ccExpMonth',
+  'ccExpYear',
+  'ccCsc',
+  'ccIssuer',
+  'ccSupportPhone',
+  'carMake',
+  'carModel',
+  'carYear',
+  'vin',
+  'licensePlate',
+  'engineNumber',
+  'vehicleRegistration',
+  'vehicleTitle',
+  'insurancePolicy',
+  'insuranceCompany',
+  'insuranceValidUntil',
+  'nextMaintenanceDate',
+  'driverLicense',
+  'ssn',
+  'iban',
+  'swift',
+  'bankAccount',
+  'usRouting',
+  'nationalInsurance',
 ];
 
 /** Kinds of controls the content engine knows how to describe. */

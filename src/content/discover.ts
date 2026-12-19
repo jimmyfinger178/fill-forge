@@ -93,12 +93,38 @@ export function extractLabel(el: Element, control: ControlKind): string {
   }
 
   const placeholder = cleanText(el.getAttribute('placeholder'));
+  const contextual = contextualLabel(el, root);
   if (placeholder) return placeholder;
 
   const title = cleanText(el.getAttribute('title'));
   if (title) return title;
 
-  return cleanText(el.getAttribute('name') || el.getAttribute('id'));
+  return contextual || cleanText(el.getAttribute('name') || el.getAttribute('id'));
+}
+
+/**
+ * Looks for a short caption placed just before the field in grid/table layouts:
+ * a cell of the same row (`<td>Card Number:</td><td><input></td>`) or a previous
+ * sibling inside a wrapper. Structural text only; never reads field values.
+ */
+function contextualLabel(el: Element, root: Document | ShadowRoot): string {
+  const MAX_DEPTH = 3;
+  let node: Element | null = el;
+  for (let depth = 0; depth < MAX_DEPTH && node; depth++) {
+    const parent: Element | null = node.parentElement;
+    if (!parent || parent === (root as unknown as Element) || parent === el.ownerDocument.body || parent.tagName === 'FORM') break;
+    let sibling = node.previousElementSibling;
+    let steps = 0;
+    while (sibling && steps < 2) {
+      const text = cleanText(sibling.textContent);
+      const hasControls = sibling.matches('input, select, textarea, button') || sibling.querySelector('input, select, textarea, button') !== null;
+      if (text && !hasControls && text.length <= MAX_LABEL_LENGTH) return text.replace(/[:*]+$/, '').trim();
+      sibling = sibling.previousElementSibling;
+      steps++;
+    }
+    node = parent;
+  }
+  return '';
 }
 
 function detectControl(el: Element): ControlKind | null {

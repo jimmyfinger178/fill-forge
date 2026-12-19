@@ -18,6 +18,7 @@ export const REASON_TEXT: Record<ReasonCode, string> = {
   readonly: 'Поле доступно только для чтения',
   submit_control: 'Это кнопка отправки, а не поле',
   no_options: 'В списке нет доступных вариантов',
+  profile_missing: 'В выбранном профиле нет данных для этого типа поля',
   closed_shadow: 'Закрытый Shadow DOM не поддерживается',
   cross_origin_iframe: 'Кросс-доменный iframe не поддерживается',
   virtualized_widget: 'Виртуализированный виджет не поддерживается',

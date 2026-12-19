@@ -23,6 +23,8 @@ export type ReasonCode =
   | 'submit_control'
   /** В списке нет доступных вариантов. */
   | 'no_options'
+  /** Тип поля распознан, но в выбранном профиле нет данных для него. */
+  | 'profile_missing'
   /** Закрытый Shadow DOM не поддерживается. */
   | 'closed_shadow'
   /** Кросс-доменный iframe не поддерживается. */
