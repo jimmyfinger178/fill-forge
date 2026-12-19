@@ -5,6 +5,7 @@ release/
 test-results/
 playwright-report/
 .tmp-e2e-manifest.json
+.secrets/
 *.log
 .DS_Store
 Thumbs.db

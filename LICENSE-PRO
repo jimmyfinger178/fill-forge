@@ -1,0 +1,52 @@
+FillForge Pro Source-Available License
+======================================
+
+Copyright (c) 2026 FillForge contributors. All rights reserved.
+
+This license applies to the Pro modules of FillForge: the contents of the `src/pro/`
+directory (including `src/pro/publicKey.ts`) and any license keys issued by the FillForge
+author, unless a file states otherwise. The rest of the FillForge source code is licensed
+under the MIT License (see LICENSE); the MIT License does not apply to `src/pro/`.
+
+1. What you may do without a paid license (evaluation and study)
+
+   You may read, study, run from source, build and modify the Pro modules solely for
+   evaluation, learning and non-commercial research. You may keep your modifications
+   private. You may not redistribute the Pro modules or derivative works based on them
+   without prior written permission from the copyright holder.
+
+2. Commercial use requires a paid license
+
+   Commercial use of the Pro modules requires an active FillForge Pro or Team license
+   purchased from the copyright holder. "Commercial use" includes, without limitation:
+   - use of the Pro modules in a business or by a team to test, fill or validate forms for
+     clients, customers, employers or any commercial product or service;
+   - bundling, embedding, reselling, sublicensing or distributing the Pro modules or
+     derivative works as part of a product or paid service;
+   - offering the Pro functionality as a hosted, managed or white-label service.
+
+   The number of users (seats) allowed for a Team license is stated in the license key.
+
+3. License keys
+
+   License keys issued by FillForge are personal or team credentials. You may not share,
+   publish, resell or transfer a key unless the key explicitly allows it (for example, the
+   public DEMO license key, which is granted for free evaluation and is not a paid license).
+   The DEMO license key and the 14-day local trial give access to the Pro features for
+   evaluation only; they do not constitute a commercial license.
+
+4. No warranty
+
+   THE PRO MODULES AND LICENSE KEYS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT
+   HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN
+   CONNECTION WITH THE PRO MODULES OR THE USE OR OTHER DEALINGS IN THEM.
+
+5. Termination
+
+   This license terminates automatically if you breach its terms. On termination you must
+   stop using the Pro modules and destroy all copies in your possession.
+
+For commercial licensing, contact the copyright holder through the issue form described in
+docs/monetization.md.

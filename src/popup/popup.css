@@ -241,6 +241,51 @@ p {
   color: var(--ff-ok);
 }
 
+.chip.free {
+  background: var(--ff-skip-bg);
+  color: var(--ff-skip);
+}
+
+.license-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.license-header h2 {
+  font-size: 14px;
+}
+
+.license-status {
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 4px solid var(--ff-border);
+  background: #f7f8fb;
+}
+
+.license-status.tone-ok {
+  border-left-color: var(--ff-ok);
+  background: var(--ff-ok-bg);
+}
+
+.license-status.tone-warn {
+  border-left-color: var(--ff-warning-border);
+  background: var(--ff-warning-bg);
+}
+
+.license-status.tone-error {
+  border-left-color: var(--ff-danger);
+  background: var(--ff-danger-bg);
+}
+
+.license-title {
+  font-weight: 700;
+}
+
 .confirm-card {
   border: 2px solid var(--ff-warning-border);
   background: var(--ff-warning-bg);

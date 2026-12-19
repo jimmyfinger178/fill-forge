@@ -14,10 +14,23 @@ import {
   saveLastReport,
   saveSettings,
   setDomainRules,
+  setLicense,
+  startTrial,
   StorageError,
   type KeyValueArea,
   type Settings,
 } from '../platform/storage';
+import {
+  accessFromEvaluation,
+  formatLicenseDate,
+  trialStatus,
+  verifyLicenseKey,
+  TRIAL_DAYS,
+  type AccessState,
+  type LicenseEvaluation,
+} from '../pro/license';
+import { sanitizeStoredLicense } from '../shared/license';
+import { deriveLicenseView } from './license-view';
 import {
   getActiveTab,
   injectContent,
@@ -72,9 +85,23 @@ export interface PopupController {
 export interface PopupControllerOptions {
   /** Closes the popup after the on-page picker has started (overridable in tests). */
   closePopup?: () => void;
+  /** Clock used for license expiry and the trial countdown (overridable in tests). */
+  now?: () => number;
+  /** Offline key verifier (overridable in tests; production always uses the embedded public key). */
+  verifyKey?: (key: string, nowMs: number) => Promise<LicenseEvaluation>;
 }
 
+const NO_ACCESS: AccessState = {
+  pro: false,
+  source: null,
+  edition: null,
+  daysLeft: 0,
+  trial: { started: false, active: false, expired: false, daysLeft: 0, startedAt: null },
+};
+
 export function createPopupController(root: HTMLElement, options: PopupControllerOptions = {}): PopupController {
+  const now = options.now ?? (() => Date.now());
+  const verifyKey = options.verifyKey ?? verifyLicenseKey;
   const closePopup = options.closePopup ?? (() => {
     try {
       window.close();
@@ -99,10 +126,31 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
     domains: [],
     rules: [],
     showRules: false,
+    license: null,
+    access: NO_ACCESS,
+    licenseKeyDraft: '',
+    licenseBusy: false,
+    licenseMessage: null,
   };
 
   let settings: Settings | null = null;
   let tab: TabInfo | null = null;
+
+  /** Re-evaluates the stored license and trial into state.license / state.access. Never throws. */
+  const refreshLicense = async (current: Settings): Promise<void> => {
+    try {
+      const at = now();
+      const trial = trialStatus(current.trialStartedAt, at);
+      const evaluation = current.license ? await verifyKey(current.license.key, at) : null;
+      const access = accessFromEvaluation(evaluation ?? { status: 'invalid', reason: 'Лицензия не активирована.' }, trial);
+      state.access = access;
+      state.license = deriveLicenseView(current.license, evaluation, trial, access);
+    } catch {
+      // License verification must never break the free core: fall back to the free state.
+      state.access = NO_ACCESS;
+      state.license = deriveLicenseView(null, null, NO_ACCESS.trial, NO_ACCESS);
+    }
+  };
 
   const paint = (): void => {
     renderPopup(root, state, actions);
@@ -159,6 +207,7 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
     state.seed = settings.seed;
     state.seedEdited = false;
     state.domains = confirmedDomainList(settings);
+    await refreshLicense(settings);
 
     tab = await getActiveTab();
     if (!tab) {
@@ -441,6 +490,116 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
         if (await persist(next)) {
           state.rules = rulesForDomain(next, host);
         }
+        paint();
+      })();
+    },
+
+    onLicenseKeyInput(value: string): void {
+      // Kept in state only; the input is not re-rendered while typing.
+      state.licenseKeyDraft = value;
+    },
+
+    onActivateLicense(): void {
+      if (!settings || state.licenseBusy) return;
+      const key = state.licenseKeyDraft.trim();
+      if (key.length === 0) {
+        state.licenseMessage = { tone: 'error', text: 'Введите лицензионный ключ вида FF1-…' };
+        paint();
+        return;
+      }
+      state.licenseBusy = true;
+      state.licenseMessage = null;
+      paint();
+      void (async () => {
+        const evaluation = await verifyKey(key, now());
+        if (!settings) {
+          state.licenseBusy = false;
+          paint();
+          return;
+        }
+        if (evaluation.status === 'invalid') {
+          state.licenseBusy = false;
+          state.licenseMessage = { tone: 'error', text: `Ключ недействителен: ${evaluation.reason}` };
+          paint();
+          return;
+        }
+        if (evaluation.status === 'unsupported') {
+          state.licenseBusy = false;
+          state.licenseMessage = { tone: 'error', text: evaluation.reason };
+          paint();
+          return;
+        }
+        if (evaluation.status === 'expired') {
+          state.licenseBusy = false;
+          state.licenseMessage = { tone: 'error', text: `Срок действия ключа истёк ${formatLicenseDate(evaluation.expiredAt)}. Активируйте действующий ключ.` };
+          paint();
+          return;
+        }
+        const stored = sanitizeStoredLicense({ key, edition: evaluation.edition, exp: evaluation.payload.exp, payload: evaluation.payload });
+        if (!stored) {
+          state.licenseBusy = false;
+          state.licenseMessage = { tone: 'error', text: 'Ключ недействителен: не удалось сохранить данные лицензии.' };
+          paint();
+          return;
+        }
+        const next = setLicense(settings, stored);
+        const saved = await persist(next);
+        state.licenseBusy = false;
+        if (!saved) {
+          paint();
+          return;
+        }
+        await refreshLicense(next);
+        state.licenseKeyDraft = '';
+        state.licenseMessage = {
+          tone: 'ok',
+          text: evaluation.edition === 'demo'
+            ? 'DEMO-лицензия активирована. Pro-функции доступны для знакомства.'
+            : `Лицензия ${evaluation.edition === 'team' ? 'Team' : 'Pro'} активирована до ${formatLicenseDate(evaluation.payload.exp)}.`,
+        };
+        paint();
+      })();
+    },
+
+    onStartTrial(): void {
+      if (!settings || state.licenseBusy) return;
+      if (settings.trialStartedAt !== null) {
+        state.licenseMessage = { tone: 'error', text: 'Пробный период уже использован на этом устройстве. Его нельзя начать повторно.' };
+        paint();
+        return;
+      }
+      state.licenseBusy = true;
+      state.licenseMessage = null;
+      paint();
+      const next = startTrial(settings, now());
+      void (async () => {
+        const saved = await persist(next);
+        state.licenseBusy = false;
+        if (!saved) {
+          paint();
+          return;
+        }
+        await refreshLicense(next);
+        state.licenseMessage = { tone: 'ok', text: `Пробный период Pro начался: ${TRIAL_DAYS} дней.` };
+        paint();
+      })();
+    },
+
+    onRemoveLicense(): void {
+      if (!settings || state.licenseBusy) return;
+      state.licenseBusy = true;
+      state.licenseMessage = null;
+      const next = setLicense(settings, null);
+      void (async () => {
+        const saved = await persist(next);
+        state.licenseBusy = false;
+        if (!saved) {
+          paint();
+          return;
+        }
+        await refreshLicense(next);
+        state.licenseKeyDraft = '';
+        state.licenseMessage = { tone: 'ok', text: 'Лицензия удалена с этого устройства.' };
         paint();
       })();
     },

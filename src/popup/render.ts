@@ -41,6 +41,11 @@ export interface PopupActions {
   onToggleRules(): void;
   onToggleRule(fieldKey: string): void;
   onDeleteRule(fieldKey: string): void;
+  /** License section: key input, activation, one-time trial, removal from this device. */
+  onLicenseKeyInput(value: string): void;
+  onActivateLicense(): void;
+  onStartTrial(): void;
+  onRemoveLicense(): void;
 }
 
 function formatTime(timestamp: number): string {
@@ -142,6 +147,9 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
     (box.lastElementChild as HTMLButtonElement).addEventListener('click', actions.onDismissError);
     root.append(box);
   }
+
+  // ---- License / trial (never blocks the free core) ----
+  root.append(renderLicense(state, actions));
 
   // ---- Site card ----
   const site = el('section', { className: 'section site', testId: 'site' });
@@ -261,6 +269,71 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
   root.append(el('footer', { className: 'footer' },
     el('span', { className: 'muted small', text: statusFootnote(state.report, fieldsCount) }),
   ));
+}
+
+function renderLicense(state: PopupState, actions: PopupActions): HTMLElement {
+  const section = el('section', { className: 'section license', testId: 'license' });
+  const view = state.license;
+  const header = el('div', { className: 'license-header' },
+    el('h2', { text: 'Лицензия' }),
+    el('span', {
+      className: `chip ${view?.pro ? 'ok' : 'free'}`,
+      text: view?.pro ? (view.tone === 'ok' && view.title.startsWith('DEMO') ? 'DEMO-лицензия' : 'Pro активен') : 'Бесплатно',
+      testId: 'license-chip',
+    }),
+  );
+  section.append(header);
+
+  if (view) {
+    section.append(el('div', { className: `license-status tone-${view.tone}`, testId: 'license-status' },
+      el('div', { className: 'license-title', text: view.title }),
+      el('div', { className: 'muted small', text: view.detail }),
+      ...(view.trialLine ? [el('div', { className: 'muted small', text: view.trialLine })] : []),
+    ));
+  }
+
+  const keyInput = el('input', {
+    className: 'input mono',
+    attrs: { id: 'license-key', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'FF1-…', 'aria-label': 'Лицензионный ключ' },
+    testId: 'license-key',
+  });
+  keyInput.value = state.licenseKeyDraft;
+  keyInput.addEventListener('input', () => actions.onLicenseKeyInput(keyInput.value));
+  // The key is never rendered as text; only the masked input holds it while the popup is open.
+  section.append(el('label', { className: 'label', text: 'Лицензионный ключ', attrs: { for: 'license-key' } }));
+  section.append(keyInput);
+
+  const activateBtn = el('button', { className: 'btn primary', text: state.licenseBusy ? 'Проверяем…' : 'Активировать', attrs: { type: 'button' }, testId: 'license-activate' });
+  if (state.licenseBusy) activateBtn.setAttribute('disabled', 'disabled');
+  activateBtn.addEventListener('click', actions.onActivateLicense);
+  const buttons = el('div', { className: 'row' }, activateBtn);
+  if (view?.hasStoredKey) {
+    const removeBtn = el('button', { className: 'btn ghost', text: 'Удалить ключ', attrs: { type: 'button' }, testId: 'license-remove' });
+    if (state.licenseBusy) removeBtn.setAttribute('disabled', 'disabled');
+    removeBtn.addEventListener('click', actions.onRemoveLicense);
+    buttons.append(removeBtn);
+  }
+  section.append(buttons);
+
+  if (view?.canStartTrial) {
+    const trialBtn = el('button', { className: 'btn ghost', text: 'Попробовать Pro — 14 дней', attrs: { type: 'button' }, testId: 'trial-start' });
+    if (state.licenseBusy) trialBtn.setAttribute('disabled', 'disabled');
+    trialBtn.addEventListener('click', actions.onStartTrial);
+    section.append(trialBtn);
+  }
+
+  if (state.licenseMessage) {
+    section.append(el('p', {
+      className: `notice ${state.licenseMessage.tone === 'ok' ? 'ok' : 'error'}`,
+      text: state.licenseMessage.text,
+      testId: 'license-message',
+    }));
+  }
+  section.append(el('p', {
+    className: 'muted small',
+    text: 'Проверка ключа выполняется офлайн по подписи ECDSA P-256. Ключ и дата старта триала хранятся только в локальном хранилище расширения; сеть не используется. Бесплатные функции работают всегда.',
+  }));
+  return section;
 }
 
 function ruleModeText(rule: FieldRule): string {

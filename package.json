@@ -10,6 +10,8 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "license:keygen": "node scripts/license/keygen.mjs",
+    "license:issue": "node scripts/license/issue.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

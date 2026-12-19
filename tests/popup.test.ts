@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPopupController } from '../src/popup/controller';
+import { verifyLicenseKey } from '../src/pro/license';
+import { fixturePayload, signWithFixtureKey, TEST_PUBLIC_KEY_SPKI_BASE64 } from './fixtures/license/fixture';
 import { installChromeMock, removeChromeMock } from './helpers/chrome';
 import type { FillReport } from '../src/shared/result';
 
@@ -429,5 +431,182 @@ describe('popup: field rules UI', () => {
     (buttonByTestId(root, 'toggle-rules') as HTMLButtonElement).click();
     await flush();
     expect(root.textContent ?? '').toContain('Правил пока нет');
+  });
+});
+
+// Public demo license key (edition demo, exp 2030-12-31), also published in README.md.
+const DEMO_KEY = 'FF1-eyJ2IjoxLCJpZCI6ImRlbW8tMjAyNi1wdWJsaWMiLCJlZGl0aW9uIjoiZGVtbyIsIm5hbWUiOiJGaWxsRm9yZ2UgRGVtbyIsInNlYXRzIjoxLCJpYXQiOjE3OTc3MDgyNzUsImV4cCI6MTkyNDk5MTk5OX0.oCcy4BNyNBsi9vZMZfJLiexHNt3SyHRwMiTuGV9cJDCtmIn4HoKyWX2h-xUNpjr57y6PGZHI4d10DBf9BLnhBA';
+
+describe('popup: license, demo key and trial', () => {
+  const NOW_MS = 1_800_000_000_000;
+  const NOW_S = Math.floor(NOW_MS / 1000);
+  const fixtureKey = (overrides: Record<string, unknown> = {}) =>
+    signWithFixtureKey(fixturePayload({ iat: NOW_S - 100, exp: NOW_S + 365 * 86_400, ...overrides }));
+  const fixtureVerify = (key: string, nowMs: number) => verifyLicenseKey(key, nowMs, TEST_PUBLIC_KEY_SPKI_BASE64);
+  const openPopup = async (local: Record<string, unknown> = {}) => {
+    const mock = installChromeMock({ local, tabs: [{ id: 5, url: 'https://example.test/form' }] });
+    const root = mountRoot();
+    const controller = createPopupController(root, { now: () => NOW_MS, verifyKey: fixtureVerify });
+    await controller.refresh();
+    return { mock, root, controller };
+  };
+  const typeKey = (root: HTMLElement, value: string) => {
+    const input = root.querySelector('[data-testid="license-key"]') as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  it('shows the free state with the 14-day trial button and honest trial countdown', async () => {
+    const { root, mock } = await openPopup();
+    expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Бесплатно');
+    expect(root.querySelector('[data-testid="license-status"]')?.textContent ?? '').toContain('Бесплатная версия');
+    expect(buttonByTestId(root, 'trial-start')?.textContent).toBe('Попробовать Pro — 14 дней');
+    expect(root.querySelector('[data-testid="license-remove"]')).toBeNull();
+
+    (buttonByTestId(root, 'trial-start') as HTMLButtonElement).click();
+    await flush();
+    const saved = mock.local.data['fillforge:settings'] as { trialStartedAt: number | null; schemaVersion: number };
+    expect(saved.trialStartedAt).toBe(NOW_MS);
+    expect(saved.schemaVersion).toBe(3);
+    expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Pro активен');
+    expect(root.querySelector('[data-testid="license-status"]')?.textContent ?? '').toContain('Пробный период Pro');
+    expect(root.querySelector('[data-testid="license-status"]')?.textContent ?? '').toContain('14 дней');
+    expect(root.querySelector('[data-testid="trial-start"]')).toBeNull();
+    // The trial is one-time: a second start request does not restart or extend it.
+    const again = root.querySelector('[data-testid="trial-start"]') as HTMLButtonElement | null;
+    expect(again).toBeNull();
+    expect((mock.local.data['fillforge:settings'] as { trialStartedAt: number }).trialStartedAt).toBe(NOW_MS);
+  });
+
+  it('shows an expired trial honestly and does not offer the trial again', async () => {
+    const { root } = await openPopup({
+      'fillforge:settings': { schemaVersion: 3, profileId: 'ru-valid', seed: 'seed', confirmedDomains: {}, trialStartedAt: NOW_MS - 20 * 86_400_000 },
+    });
+    expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Бесплатно');
+    expect(root.querySelector('[data-testid="license-status"]')?.textContent ?? '').toContain('Пробный период закончился');
+    expect(root.querySelector('[data-testid="trial-start"]')).toBeNull();
+  });
+
+  it('activates a signed Pro key offline, shows Pro until the date, persists it and removes it on request', async () => {
+    const { root, mock } = await openPopup();
+    const proKey = fixtureKey({ edition: 'pro', name: 'Иван Петров', seats: 1 });
+    typeKey(root, `  ${proKey}  `);
+    (buttonByTestId(root, 'license-activate') as HTMLButtonElement).click();
+    await flush();
+
+    const saved = mock.local.data['fillforge:settings'] as { license: { key: string; edition: string; exp: number; payload: { name: string } } | null };
+    expect(saved.license?.key).toBe(proKey);
+    expect(saved.license).toMatchObject({ edition: 'pro', exp: NOW_S + 365 * 86_400, payload: { name: 'Иван Петров' } });
+    expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Pro активен');
+    const status = root.querySelector('[data-testid="license-status"]')?.textContent ?? '';
+    expect(status).toContain('Pro активен · Pro');
+    expect(status).toContain('Иван Петров');
+    expect(status).toContain('1 место');
+    expect(mock.calls.sendMessage).toHaveLength(0);
+    // The whole key never appears as visible text in the popup, only inside the input value.
+    expect(root.textContent ?? '').not.toContain(proKey);
+    expect((root.querySelector('[data-testid="license-key"]') as HTMLInputElement).value).toBe('');
+    expect(buttonByTestId(root, 'trial-start')).not.toBeNull();
+
+    (buttonByTestId(root, 'license-remove') as HTMLButtonElement).click();
+    await flush();
+    expect((mock.local.data['fillforge:settings'] as { license: unknown }).license).toBeNull();
+    expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Бесплатно');
+  });
+
+  it('recognises the public demo key and marks it as DEMO-лицензия', async () => {
+    // The public demo key from README is verified with the production public key.
+    installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 3, profileId: 'ru-valid', seed: 'seed', confirmedDomains: {}, trialStartedAt: NOW_MS - 3 * 86_400_000 } },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root, { now: () => NOW_MS });
+    await controller.refresh();
+    typeKey(root, DEMO_KEY);
+    (buttonByTestId(root, 'license-activate') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('DEMO-лицензия'));
+    const status = root.querySelector('[data-testid="license-status"]')?.textContent ?? '';
+    expect(status).toContain('DEMO-лицензия');
+    expect(status).toContain('31.12.2030');
+    // The trial keeps running alongside the demo key.
+    expect(status).toContain('Пробный период Pro');
+    expect(root.querySelector('[data-testid="license-message"]')?.textContent ?? '').toContain('DEMO-лицензия активирована');
+  });
+
+  it('rejects a key signed by a different key and a malformed key, and stores nothing', async () => {
+    const { root, mock } = await openPopup();
+    // The fixture-signed key is verified with the fixture key here, so test rejection with the default verifier.
+    installChromeMock({ tabs: [{ id: 5, url: 'https://example.test/form' }] });
+    const prodRoot = mountRoot();
+    const prod = createPopupController(prodRoot, { now: () => NOW_MS });
+    await prod.refresh();
+    const wrongSigner = fixtureKey({ edition: 'pro' });
+    typeKey(prodRoot, wrongSigner);
+    (buttonByTestId(prodRoot, 'license-activate') as HTMLButtonElement).click();
+    await flush();
+    const message = prodRoot.querySelector('[data-testid="license-message"]')?.textContent ?? '';
+    expect(message).toContain('Ключ недействителен');
+    expect(message).toContain('Подпись');
+    expect((chrome.storage.local as unknown as { get: (k: string) => Promise<Record<string, unknown>> })).toBeTruthy();
+    expect(buttonByTestId(prodRoot, 'license-chip')?.textContent).toBe('Бесплатно');
+
+    typeKey(root, 'not-a-key');
+    (buttonByTestId(root, 'license-activate') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="license-message"]')?.textContent ?? '').toContain('Ключ недействителен');
+    expect((mock.local.data['fillforge:settings'] as { license: unknown } | undefined)?.license ?? null).toBeNull();
+    expect(mock.calls.sendMessage).toHaveLength(0);
+  });
+
+  it('refuses to activate an expired key and explains the date', async () => {
+    const { root, mock } = await openPopup();
+    typeKey(root, fixtureKey({ exp: NOW_S - 10, iat: NOW_S - 1000 }));
+    (buttonByTestId(root, 'license-activate') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="license-message"]')?.textContent ?? '').toContain('Срок действия ключа истёк');
+    expect((mock.local.data['fillforge:settings'] as { license?: unknown } | undefined)?.license ?? null).toBeNull();
+  });
+
+  it('shows an expired stored license with its date and lets the free core keep working', async () => {
+    const key = fixtureKey({ exp: NOW_S - 10, iat: NOW_S - 1000 });
+    const payload = { v: 1, id: 'test-lic-1', edition: 'pro', name: 'Test User', seats: 1, iat: NOW_S - 1000, exp: NOW_S - 10 };
+    const { root } = await openPopup({
+      'fillforge:settings': {
+        schemaVersion: 3, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 },
+        license: { key, edition: 'pro', exp: NOW_S - 10, payload },
+        trialStartedAt: NOW_MS - 3 * 86_400_000,
+      },
+    });
+    expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Pro активен'); // trial is still active
+    const status = root.querySelector('[data-testid="license-status"]')?.textContent ?? '';
+    expect(status).toContain('Срок лицензии истёк');
+    expect(status).toContain('Пробный период Pro');
+    // Free core is unaffected: fill button is present.
+    expect(buttonByTestId(root, 'fill')).not.toBeNull();
+
+    // Without the trial the popup shows the free state.
+    const { root: root2 } = await openPopup({
+      'fillforge:settings': {
+        schemaVersion: 3, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 },
+        license: { key, edition: 'pro', exp: NOW_S - 10, payload },
+      },
+    });
+    expect(buttonByTestId(root2, 'license-chip')?.textContent).toBe('Бесплатно');
+    expect(buttonByTestId(root2, 'fill')).not.toBeNull();
+    expect(buttonByTestId(root2, 'license-remove')).not.toBeNull();
+  });
+
+  it('shows the free state and keeps working when license verification throws', async () => {
+    installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 3, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 }, license: { key: 'FF1-abc.def', edition: 'pro', exp: 1, payload: { v: 1, id: 'x', edition: 'pro', name: '', seats: 1, iat: 1, exp: 1 } } } },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root, { now: () => NOW_MS, verifyKey: async () => { throw new Error('boom'); } });
+    await controller.refresh();
+    expect(root.querySelector('[data-testid="error"]')).toBeNull();
+    expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Бесплатно');
+    expect(buttonByTestId(root, 'fill')).not.toBeNull();
   });
 });

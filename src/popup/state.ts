@@ -1,6 +1,8 @@
 // Popup state. All page-provided strings are rendered with textContent only.
 import type { FieldRule } from '../core/rules/model';
+import type { AccessState } from '../pro/license';
 import type { FillCounts, FillReport, UserErrorCode } from '../shared/result';
+import type { LicenseView } from './license-view';
 
 export interface ProfileView {
   id: string;
@@ -28,6 +30,14 @@ export interface PopupState {
   /** Active user rules for the current hostname (values are never rendered in the popup). */
   rules: FieldRule[];
   showRules: boolean;
+  /** License section view-model (null until the first refresh completes). */
+  license: LicenseView | null;
+  /** Current Pro access (license, demo key or local trial). Never blocks the free core. */
+  access: AccessState;
+  /** Draft of the license key input; never rendered as text, only as the input value. */
+  licenseKeyDraft: string;
+  licenseBusy: boolean;
+  licenseMessage: { tone: 'ok' | 'error'; text: string } | null;
 }
 
 export function emptyCounts(): FillCounts {

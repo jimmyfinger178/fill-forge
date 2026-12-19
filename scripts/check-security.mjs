@@ -50,12 +50,42 @@ const FORBIDDEN_SOURCE_PATTERNS = [
   ['chrome:history', /\bhistory\s*\.\s*(?:search|getVisits|addUrl)\b/],
   ['chrome:bookmarks', /\bbookmarks\s*\./],
   ['chrome:identity', /\bidentity\s*\./],
+  // WebCrypto, Blob downloads and object URLs are allowed only where explicitly allowlisted below.
+  ['crypto:subtle', /\bcrypto\s*\.\s*subtle\b|\bsubtle\s*\.\s*(?:verify|sign|importKey|exportKey|generateKey|digest|encrypt|decrypt)\b/],
+  ['api:blob', /\bnew\s+Blob\s*\(/],
+  ['api:object-url', /\bURL\s*\.\s*createObjectURL\b/],
 ];
 
 // `.value` may only be assigned (`el.value = ...`), never read.
 const VALUE_ASSIGNMENT = /\.\s*value\s*=(?!=)/;
 
-async function walk(dir, filter) {
+// Point exceptions to the forbidden-pattern list, each with a reason. Everything not listed
+// here stays forbidden in src/ and in the built bundles.
+const PATTERN_ALLOWLIST = [
+  // WebCrypto ECDSA P-256 verification of the offline license signature (no network, no keys exported).
+  { file: 'src/pro/license.ts', rule: 'crypto:subtle', reason: 'offline license signature verification (ECDSA P-256)' },
+  // Report export builds a local JSON/CSV file and triggers a download without any network or chrome.downloads.
+  { file: 'src/pro/report-export.ts', rule: 'api:blob', reason: 'local report export via Blob + a[download], no network' },
+  { file: 'src/pro/report-export.ts', rule: 'api:object-url', reason: 'local report export via Blob + a[download], no network' },
+  // The same three allowlisted APIs after esbuild bundles the pro modules into the popup script.
+  { file: 'dist/popup.js', rule: 'crypto:subtle', reason: 'bundled src/pro/license.ts' },
+  { file: 'dist/popup.js', rule: 'api:blob', reason: 'bundled src/pro/report-export.ts' },
+  { file: 'dist/popup.js', rule: 'api:object-url', reason: 'bundled src/pro/report-export.ts' },
+];
+
+function isPatternAllowed(rel, rule) {
+  return PATTERN_ALLOWLIST.some((entry) => entry.file === rel && entry.rule === rule);
+}
+
+// Private key material must never ship in src/ or dist/ and must never be committed.
+// The only tolerated copy in the working tree is the fixture-only test key.
+const PRIVATE_KEY_RE = /-----BEGIN (?:EC |RSA |ENCRYPTED )?PRIVATE KEY-----/;
+const PRIVATE_KEY_ALLOWLIST = new Set(['tests/fixtures/license/private.pem']);
+const TEST_ONLY_DIR = 'tests/fixtures/';
+
+// `.value` may only be assigned (`el.value = ...`), never read.
+
+async function walk(dir, filter, options = {}) {
   /** @type {string[]} */
   const out = [];
   let entries;
@@ -64,10 +94,13 @@ async function walk(dir, filter) {
   } catch {
     return out;
   }
+  const skipDirs = options.skipDirs ?? new Set();
   for (const entry of entries) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await walk(full, filter)));
-    else if (filter(full)) out.push(full);
+    if (entry.isDirectory()) {
+      if (skipDirs.has(entry.name)) continue;
+      out.push(...(await walk(full, filter, options)));
+    } else if (filter(full)) out.push(full);
   }
   return out;
 }
@@ -86,9 +119,10 @@ function lineOf(source, index) {
 /** @type {{file:string,line:number,rule:string,excerpt:string}[]} */
 const violations = [];
 
-function checkPatterns(rel, source, rules) {
+function checkPatterns(rel, source, rules, options = {}) {
   const code = stripComments(source);
   for (const [name, re] of rules) {
+    if (options.useAllowlist && isPatternAllowed(rel, name)) continue;
     const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
     let match;
     while ((match = global.exec(code)) !== null) {
@@ -127,7 +161,7 @@ async function main() {
     const source = await readFile(file, 'utf8');
 
     if (rel.endsWith('.ts')) {
-      checkPatterns(rel, source, FORBIDDEN_SOURCE_PATTERNS);
+      checkPatterns(rel, source, FORBIDDEN_SOURCE_PATTERNS, { useAllowlist: true });
       // Write-only guarantee applies to every file that works with page DOM.
       if (rel.startsWith('src/content/') || rel.startsWith('src/core/')) {
         checkValueReads(rel, source);
@@ -202,6 +236,51 @@ async function main() {
     }
   }
 
+  // ---- Private key material audit ----
+  // 1) src/ and dist/ must never contain private keys (public keys and the FF1- format are fine).
+  for (const file of srcFiles) {
+    const rel = toPosix(relative(root, file));
+    const source = await readFile(file, 'utf8');
+    if (PRIVATE_KEY_RE.test(source)) {
+      violations.push({ file: rel, line: lineOf(source, source.search(PRIVATE_KEY_RE)), rule: 'secrets:private-key', excerpt: 'private key material in shipped sources' });
+    }
+  }
+  // 2) No private key outside .secrets/ (gitignored) and the fixture-only test key.
+  const repoFiles = await walk(root, () => true, {
+    skipDirs: new Set(['node_modules', '.git', 'dist', 'dist-e2e', 'release', 'test-results', 'playwright-report', '.secrets']),
+  });
+  for (const file of repoFiles) {
+    const rel = toPosix(relative(root, file));
+    if (PRIVATE_KEY_ALLOWLIST.has(rel)) continue;
+    let source;
+    try {
+      const info = await stat(file);
+      if (info.size > 2_000_000) continue;
+      source = await readFile(file, 'utf8');
+    } catch {
+      continue;
+    }
+    if (PRIVATE_KEY_RE.test(source)) {
+      violations.push({ file: rel, line: lineOf(source, source.search(PRIVATE_KEY_RE)), rule: 'secrets:private-key', excerpt: 'private key material outside .secrets/ (and not an allowlisted test fixture)' });
+    }
+  }
+  // 3) Test-only key material must stay inside tests/fixtures/.
+  for (const rel of PRIVATE_KEY_ALLOWLIST) {
+    if (!rel.startsWith(TEST_ONLY_DIR)) {
+      violations.push({ file: 'scripts/check-security.mjs', line: 1, rule: 'secrets:allowlist', excerpt: `only ${TEST_ONLY_DIR}… may be allowlisted` });
+    }
+  }
+  // 4) .secrets/ must be gitignored so the production private key can never be committed.
+  let gitignore = '';
+  try {
+    gitignore = await readFile(join(root, '.gitignore'), 'utf8');
+  } catch {
+    gitignore = '';
+  }
+  if (!/^\s*\.secrets\/?\s*$/m.test(gitignore)) {
+    violations.push({ file: '.gitignore', line: 1, rule: 'secrets:gitignore', excerpt: '.secrets/ must be listed in .gitignore' });
+  }
+
   // ---- Built bundle audit ----
   const distDir = join(root, 'dist');
   let distExists = false;
@@ -215,7 +294,10 @@ async function main() {
     for (const file of built) {
       const rel = toPosix(relative(root, file));
       const source = await readFile(file, 'utf8');
-      checkPatterns(rel, source, FORBIDDEN_SOURCE_PATTERNS.filter(([name]) => name !== 'network:dynamic-import'));
+      checkPatterns(rel, source, FORBIDDEN_SOURCE_PATTERNS.filter(([name]) => name !== 'network:dynamic-import'), { useAllowlist: true });
+      if (PRIVATE_KEY_RE.test(source)) {
+        violations.push({ file: rel, line: lineOf(source, source.search(PRIVATE_KEY_RE)), rule: 'secrets:private-key', excerpt: 'private key material in the built bundle' });
+      }
       // dynamic import() in a classic content script bundle would be a runtime fetch
       if (/\bimport\s*\(/.test(stripComments(source))) {
         violations.push({ file: rel, line: 1, rule: 'network:dynamic-import', excerpt: 'import(' });
