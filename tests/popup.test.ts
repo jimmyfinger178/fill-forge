@@ -49,7 +49,7 @@ describe('popup: unconfirmed domain', () => {
       onSendMessage: (_tabId, message) => {
         const type = (message as { type?: string }).type;
         if (type === 'ff:fill') return Promise.resolve({ ok: true, kind: 'fill', report: report() });
-        return Promise.resolve({ ok: true, kind: 'pong', hostname: 'example.test', version: '0.1.0' });
+        return Promise.resolve({ ok: true, kind: 'pong', hostname: 'example.test', version: '0.2.0' });
       },
     });
     const root = mountRoot();
