@@ -75,7 +75,18 @@ export async function loadSettings(area: KeyValueArea, isKnownProfile: (id: stri
   }
   const settings = sanitizeSettings(raw[SETTINGS_KEY], isKnownProfile);
   // If the stored value was absent or invalid, persist a clean version so the next run is stable.
-  if (raw[SETTINGS_KEY] === undefined) {
+  const rawSettings = raw[SETTINGS_KEY];
+  const validShape =
+    typeof rawSettings === 'object' &&
+    rawSettings !== null &&
+    (rawSettings as { schemaVersion?: unknown }).schemaVersion === SCHEMA_VERSION &&
+    (rawSettings as { profileId?: unknown }).profileId === settings.profileId &&
+    (rawSettings as { seed?: unknown }).seed === settings.seed &&
+    (rawSettings as { confirmedDomains?: unknown }).confirmedDomains !== null &&
+    typeof (rawSettings as { confirmedDomains?: unknown }).confirmedDomains === 'object' &&
+    Object.keys((rawSettings as { confirmedDomains: Record<string, unknown> }).confirmedDomains).length ===
+      Object.keys(settings.confirmedDomains).length;
+  if (!validShape) {
     try {
       await area.set({ [SETTINGS_KEY]: settings });
     } catch (error) {

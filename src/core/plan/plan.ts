@@ -72,5 +72,26 @@ export function buildPlan(
     const withKey: FieldDescriptor = descriptor.key ? descriptor : { ...descriptor, key: buildFieldKey(index, descriptor) };
     return planFieldByIndex(withKey, index);
   });
+
+  // "Повторите пароль" must match the password field: a form with two different
+  // generated passwords would always fail its own validation. Repeat fields copy the
+  // value of the first password field in the same plan (both profiles included).
+  let firstPassword: string | null = null;
+  for (const planned of fields) {
+    if (planned.dataType !== 'password' || planned.generated === null) continue;
+    if (firstPassword === null) {
+      firstPassword = planned.generated;
+    } else if (isPasswordRepeat(planned.descriptor)) {
+      planned.generated = firstPassword;
+    }
+  }
   return { profileId, seed, fields };
+}
+
+const PASSWORD_REPEAT_RE = /(repeat|retype|again|confirm|повтор|подтвержд|ещ[её]\s+раз|снова)/i;
+
+/** True when structural hints of the field say it asks to repeat a password. */
+export function isPasswordRepeat(descriptor: FieldDescriptor): boolean {
+  const hints = `${descriptor.name} ${descriptor.id} ${descriptor.label} ${descriptor.placeholder} ${descriptor.autocomplete}`;
+  return PASSWORD_REPEAT_RE.test(hints);
 }

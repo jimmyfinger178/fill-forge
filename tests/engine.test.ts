@@ -48,6 +48,7 @@ const REGISTRATION_FORM = `
     <label>Имя <input name="first_name" type="text" autocomplete="given-name" /></label>
     <label>Email <input name="email" type="email" /></label>
     <label>Пароль <input name="password" type="password" autocomplete="new-password" /></label>
+    <label>Повторите пароль <input name="password_repeat" type="password" autocomplete="new-password" /></label>
     <label>Телефон <input name="phone" type="tel" /></label>
     <label>Дата рождения <input name="birth_date" type="text" /></label>
     <label>Инн <input name="inn" type="text" /></label>
@@ -79,6 +80,7 @@ describe('content engine: registration form', () => {
     expect(field('first_name').value).toMatch(/^[А-ЯЁ][а-яё]+$/);
     expect(field('email').value).toMatch(/@example\.(com|org|net)$/);
     expect(field('password').value.length).toBeGreaterThanOrEqual(12);
+    expect(field('password_repeat').value).toBe(field('password').value);
     expect(field('phone').value).toMatch(/^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/);
     expect(field('birth_date').value).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
     expect(field('inn').value).toMatch(/^\d{12}$/);
@@ -108,7 +110,7 @@ describe('content engine: registration form', () => {
     // Submit button is not a field at all, and the form was not submitted
     expect(report.fields.some((f) => f.fieldKey.includes('submit'))).toBe(false);
     expect(submits).toBe(0);
-    expect(report.counts.filled).toBe(9);
+    expect(report.counts.filled).toBe(10);
     expect(report.counts.skipped).toBe(2);
     expect(report.counts.unknown).toBe(0);
 
@@ -323,6 +325,10 @@ describe('content engine: guards and honest skips', () => {
     // Buttons outside a form: <button> without type is allowed only if it is a widget, otherwise refused.
     document.body.innerHTML = '<button id="outside">Без формы</button>';
     expect(clickRefusal(document.getElementById('outside') as Element)).not.toBeNull();
+    // An option nested inside a button is refused (the click would hit the button).
+    document.body.innerHTML = '<button type="button" role="combobox" aria-haspopup="listbox"><span role="option" id="inner">Москва</span></button><input type="submit" role="combobox" id="sub" />';
+    expect(clickRefusal(document.getElementById('inner') as Element)).not.toBeNull();
+    expect(clickRefusal(document.getElementById('sub') as Element)).not.toBeNull();
   });
 
   it('reports closed shadow roots and cross-origin iframes as skipped, and fills open shadow roots', async () => {
@@ -364,12 +370,16 @@ describe('content engine: guards and honest skips', () => {
 });
 
 describe('content engine: ARIA combobox city widget', () => {
-  function mountCombobox(config: { delayMs?: number; options?: string[]; virtualized?: boolean; open?: boolean; noOptions?: boolean; errorOnOpen?: boolean } = {}): { trigger: HTMLElement; listbox: HTMLElement; clicks: string[] } {
+  function mountCombobox(config: { delayMs?: number; options?: string[]; virtualized?: boolean; open?: boolean; noOptions?: boolean; errorOnOpen?: boolean; trigger?: 'div' | 'button' } = {}): { trigger: HTMLElement; listbox: HTMLElement; clicks: string[] } {
     const options = config.options ?? ['Москва', 'Санкт-Петербург', 'Новосибирск', 'Екатеринбург'];
+    const triggerHtml =
+      config.trigger === 'button'
+        ? '<button type="button" id="city-trigger" role="combobox" aria-labelledby="city-label" aria-haspopup="listbox" aria-expanded="false" aria-controls="city-list">Выберите город</button>'
+        : '<div id="city-trigger" role="combobox" aria-labelledby="city-label" aria-haspopup="listbox" aria-expanded="false" aria-controls="city-list" tabindex="0">Выберите город</div>';
     mount(`
       <form>
         <label id="city-label" for="city-trigger">Город</label>
-        <div id="city-trigger" role="combobox" aria-labelledby="city-label" aria-haspopup="listbox" aria-expanded="false" aria-controls="city-list" tabindex="0">Выберите город</div>
+        ${triggerHtml}
         <ul id="city-list" role="listbox" hidden></ul>
         <label>Email <input name="email" /></label>
         <button type="submit" id="submit">Отправить</button>
@@ -432,6 +442,17 @@ describe('content engine: ARIA combobox city widget', () => {
     expect(field('email').value).not.toBe('');
     // Submit was not clicked
     expect(document.getElementById('submit')).not.toBeNull();
+  });
+
+  it('works when the combobox trigger is a button with role=combobox, not a div', async () => {
+    const { trigger, clicks } = mountCombobox({ trigger: 'button' });
+    const report = await fill();
+    expect(clicks).toHaveLength(1);
+    expect(['Москва', 'Санкт-Петербург', 'Новосибирск', 'Екатеринбург']).toContain(clicks[0]);
+    expect(trigger.textContent).toBe(clicks[0]);
+    const cityReport = report.fields.find((f) => f.fieldKey.includes('city'));
+    expect(cityReport?.status).toBe('filled');
+    expect(report.fields.find((f) => f.fieldKey.includes('email'))?.status).toBe('filled');
   });
 
   it('waits for asynchronously rendered options (bounded by the budget)', async () => {
@@ -639,6 +660,25 @@ describe('content engine: robustness', () => {
     expect(result.candidates).toHaveLength(3);
     expect(new Set(result.candidates.map((c) => c.key)).size).toBe(3);
     expect(result.candidates.map((c) => c.descriptor.name)).toEqual(['email', 'email', 'phone']);
+  });
+
+  it('discovery treats button/link widget triggers as comboboxes but never plain buttons or links', () => {
+    mount(`
+      <form>
+        <button type="button" role="combobox" aria-label="Город" aria-haspopup="listbox" aria-expanded="false" id="w1">Город</button>
+        <button type="button" aria-haspopup="listbox" aria-label="Страна" id="w2">Страна</button>
+        <a href="#" role="combobox" aria-label="Город" id="w3">Город</a>
+        <button type="submit">Отправить</button>
+        <button type="button">Обычная кнопка</button>
+        <a href="#">Ссылка</a>
+        <input name="email" />
+      </form>
+    `);
+    const result = discoverFields(document);
+    expect(result.candidates.map((c) => c.descriptor.control)).toEqual(['combobox', 'combobox', 'combobox', 'input']);
+    expect(result.candidates[0]?.descriptor.label).toBe('Город');
+    expect(result.candidates[1]?.descriptor.label).toBe('Страна');
+    expect(result.candidates[3]?.descriptor.name).toBe('email');
   });
 
   it('discovery respects the candidate limit', () => {

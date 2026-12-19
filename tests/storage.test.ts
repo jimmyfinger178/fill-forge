@@ -62,6 +62,21 @@ describe('settings storage (local only)', () => {
     expect(loaded.profileId).toBe('edge-cases');
   });
 
+  it('repairs stored settings that were corrupted by hand or by an older schema', async () => {
+    const area = memoryArea();
+    let writes = 0;
+    const originalSet = area.set.bind(area);
+    area.set = async (items) => {
+      writes++;
+      await originalSet(items);
+    };
+    area.data['fillforge:settings'] = { schemaVersion: 0, profileId: 'nope', seed: 123, confirmedDomains: { 'example.test': 'soon' } };
+    const loaded = await loadSettings(area, knownProfile);
+    expect(loaded).toEqual(defaultSettings());
+    expect(area.data['fillforge:settings']).toEqual(defaultSettings());
+    expect(writes).toBe(1);
+  });
+
   it('sanitizes corrupted storage contents', () => {
     const settings = sanitizeSettings(
       { profileId: 'evil-profile', seed: 'bad seed <script>', confirmedDomains: { 'Good.Test': 5, '': 1, ['x'.repeat(300)]: 1, bad: 'no' } },

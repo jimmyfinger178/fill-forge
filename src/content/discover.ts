@@ -110,11 +110,17 @@ function detectControl(el: Element): ControlKind | null {
     if (type === 'radio') return 'radio';
     return 'input';
   }
-  if (tag === 'BUTTON' || tag === 'A' || tag === 'OPTION' || tag === 'OPTGROUP') return null;
-
   const role = (el.getAttribute('role') ?? '').toLowerCase();
+  const hasPopup = el.getAttribute('aria-haspopup');
+  const widgetLike = role === 'combobox' || hasPopup === 'listbox' || hasPopup === 'true';
+  if (tag === 'BUTTON' || tag === 'A') {
+    // Only widget triggers are fields; plain buttons and links are never candidates.
+    return widgetLike ? 'combobox' : null;
+  }
+  if (tag === 'OPTION' || tag === 'OPTGROUP') return null;
+
   if (role === 'combobox' || role === 'listbox' && el.hasAttribute('aria-haspopup')) return 'combobox';
-  if (el.hasAttribute('aria-haspopup') && (el.getAttribute('aria-haspopup') === 'listbox' || el.getAttribute('aria-haspopup') === 'true')) return 'combobox';
+  if (widgetLike) return 'combobox';
 
   if (el.getAttribute('contenteditable') === '' || el.getAttribute('contenteditable') === 'true' || el.getAttribute('contenteditable') === 'plaintext-only') {
     return 'contenteditable';

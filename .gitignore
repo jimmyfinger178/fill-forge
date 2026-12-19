@@ -4,6 +4,7 @@ dist-e2e/
 release/
 test-results/
 playwright-report/
+.tmp-e2e-manifest.json
 *.log
 .DS_Store
 Thumbs.db

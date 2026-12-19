@@ -53,3 +53,33 @@ jobs:
           name: fill-forge-release-zip
           path: release/*.zip
           if-no-files-found: error
+
+  e2e:
+    name: E2E (Chromium + unpacked extension + offline demo)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run e2e tests under a virtual display
+        run: xvfb-run -a npm run test:e2e
+
+      - name: Upload e2e artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fill-forge-e2e-failure
+          path: test-results/
+          if-no-files-found: ignore

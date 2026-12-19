@@ -267,6 +267,28 @@ describe('plan determinism and field independence', () => {
     expect(b.fields.slice(1).map((f) => f.generated)).toEqual(a.fields.map((f) => f.generated));
   });
 
+  it('a password repeat field copies the first password of the same plan', () => {
+    const withRepeat = [
+      emptyDescriptor({ key: '0:email', name: 'email' }),
+      emptyDescriptor({ key: '1:password', name: 'password', inputType: 'password', label: 'Пароль' }),
+      emptyDescriptor({ key: '2:password-repeat', name: 'password_repeat', inputType: 'password', label: 'Повторите пароль' }),
+    ];
+    const plan = buildPlan(catalog, 'ru-valid', 'abc', withRepeat);
+    const password = plan.fields[1]?.generated;
+    expect(password).not.toBeNull();
+    expect(plan.fields[2]?.generated).toBe(password);
+    // A second, differently named password field does not get forced to the first value.
+    const twoPasswords = [
+      emptyDescriptor({ key: '1:password', name: 'password', inputType: 'password', label: 'Пароль' }),
+      emptyDescriptor({ key: '2:current', name: 'current_password', inputType: 'password', label: 'Текущий пароль' }),
+    ];
+    const other = buildPlan(catalog, 'ru-valid', 'abc', twoPasswords);
+    expect(other.fields[1]?.generated).not.toBe(other.fields[0]?.generated);
+    // The repeat detection is structural and works for both profiles.
+    const edge = buildPlan(catalog, 'edge-cases', 'abc', withRepeat);
+    expect(edge.fields[2]?.generated).toBe(edge.fields[1]?.generated);
+  });
+
   it('unknown fields are marked unclassified, checkboxes are ticked', () => {
     const plan = buildPlan(catalog, 'ru-valid', 'abc', descriptors);
     expect(plan.fields[2]).toMatchObject({ dataType: null, generated: null });

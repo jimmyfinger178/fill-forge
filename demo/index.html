@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FillForge — демо-форма</title>
+    <link rel="stylesheet" href="demo.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">F</span>
+        <div>
+          <h1>FillForge — демо-страница</h1>
+          <p class="muted">Офлайн-песочница для проверки расширения. Ничего не отправляется и не уходит в сеть.</p>
+        </div>
+      </div>
+      <span class="badge">ТЕСТОВАЯ СТРАНИЦА</span>
+    </header>
+
+    <main>
+      <section class="card" aria-labelledby="reg-title">
+        <h2 id="reg-title">Форма регистрации</h2>
+        <p class="muted">Откройте popup FillForge на этой вкладке, подтвердите домен и нажмите «Заполнить форму».</p>
+
+        <form id="registration-form" novalidate autocomplete="off">
+          <div class="grid">
+            <label class="field">
+              <span>Имя</span>
+              <input name="first_name" type="text" autocomplete="given-name" placeholder="Иван" />
+            </label>
+            <label class="field">
+              <span>Фамилия</span>
+              <input name="last_name" type="text" autocomplete="family-name" placeholder="Иванов" />
+            </label>
+            <label class="field">
+              <span>Отчество</span>
+              <input name="middle_name" type="text" autocomplete="additional-name" placeholder="Иванович" />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input name="email" type="email" autocomplete="email" placeholder="name@example.com" required />
+            </label>
+            <label class="field">
+              <span>Пароль</span>
+              <input name="password" type="password" autocomplete="new-password" placeholder="Не менее 8 символов" />
+            </label>
+            <label class="field">
+              <span>Повторите пароль</span>
+              <input name="password_repeat" type="password" autocomplete="new-password" placeholder="Ещё раз" />
+            </label>
+            <label class="field">
+              <span>Телефон</span>
+              <input name="phone" type="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" />
+            </label>
+            <label class="field">
+              <span>Дата рождения</span>
+              <input name="birth_date" type="date" autocomplete="bday" />
+            </label>
+            <label class="field">
+              <span>Логин</span>
+              <input name="login" type="text" autocomplete="username" placeholder="ivanov_42" />
+            </label>
+            <label class="field">
+              <span>ИНН</span>
+              <input name="inn" type="text" inputmode="numeric" placeholder="12 цифр" maxlength="12" />
+            </label>
+            <label class="field">
+              <span>СНИЛС</span>
+              <input name="snils" type="text" inputmode="numeric" placeholder="123-456-789 00" maxlength="14" />
+            </label>
+            <label class="field">
+              <span>ОГРН</span>
+              <input name="ogrn" type="text" inputmode="numeric" placeholder="13 цифр" />
+            </label>
+            <label class="field">
+              <span>Индекс</span>
+              <input name="postal_code" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="101000" />
+            </label>
+            <label class="field">
+              <span>Город (нативный список)</span>
+              <select name="city">
+                <option value="">Выберите город</option>
+                <option value="moscow">Москва</option>
+                <option value="spb">Санкт-Петербург</option>
+                <option value="novosibirsk">Новосибирск</option>
+                <option value="ekaterinburg">Екатеринбург</option>
+                <option value="kazan">Казань</option>
+                <option value="nizhny">Нижний Новгород</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Организация</span>
+              <input name="organization" type="text" autocomplete="organization" placeholder="ООО «Пример»" />
+            </label>
+            <label class="field">
+              <span>Сайт</span>
+              <input name="website" type="url" autocomplete="url" placeholder="https://example.com/" />
+            </label>
+            <label class="field wide">
+              <span>Адрес</span>
+              <input name="address" type="text" autocomplete="street-address" placeholder="Город, улица, дом, квартира" />
+            </label>
+
+            <div class="field wide">
+              <span id="city-widget-label">Город (кастомный ARIA-селект)</span>
+              <div
+                id="city-combobox"
+                class="combobox"
+                role="combobox"
+                tabindex="0"
+                aria-labelledby="city-widget-label"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="city-listbox"
+              >
+                <span id="city-combobox-text">Начните вводить или выберите город</span>
+                <span class="caret" aria-hidden="true">▾</span>
+              </div>
+              <ul id="city-listbox" class="listbox" role="listbox" aria-labelledby="city-widget-label" hidden></ul>
+            </div>
+
+            <label class="field wide">
+              <span>О себе</span>
+              <textarea name="comment" rows="4" placeholder="Расскажите о себе"></textarea>
+            </label>
+          </div>
+
+          <fieldset class="checks">
+            <legend>Согласия</legend>
+            <label class="check"><input type="checkbox" name="agree_terms" /> Согласен с условиями обработки персональных данных</label>
+            <label class="check"><input type="checkbox" name="agree_news" /> Хочу получать новости (необязательно)</label>
+          </fieldset>
+
+          <div class="actions">
+            <button type="submit" id="submit-button" class="btn primary">Отправить форму</button>
+            <button type="reset" id="reset-button" class="btn">Сбросить</button>
+            <span class="muted" id="submit-counter" data-count="0">Нажатий «Отправить»: 0</span>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="edge-title">
+        <h2 id="edge-title">Поля для edge-cases и честных пропусков</h2>
+        <form id="edge-form" novalidate autocomplete="off">
+          <div class="grid">
+            <label class="field">
+              <span>Дата события (текст)</span>
+              <input name="event_date" type="text" placeholder="ДД.ММ.ГГГГ" />
+            </label>
+            <label class="field">
+              <span>Дата события (date)</span>
+              <input name="event_date_iso" type="date" />
+            </label>
+            <label class="field">
+              <span>Количество</span>
+              <input name="quantity" type="number" min="1" max="10" value="1" />
+            </label>
+            <label class="field">
+              <span>Отключённое поле</span>
+              <input name="first_name_disabled" type="text" disabled placeholder="disabled" />
+            </label>
+            <label class="field">
+              <span>Только чтение</span>
+              <input name="email_readonly" type="text" readonly value="readonly@example.test" />
+            </label>
+            <label class="field">
+              <span>Скрытое поле</span>
+              <input name="phone_hidden" type="text" hidden placeholder="hidden" />
+            </label>
+            <label class="field">
+              <span>Загрузка файла</span>
+              <input name="avatar" type="file" />
+            </label>
+            <label class="field">
+              <span>Поле без подсказок</span>
+              <input name="mystery_field" type="text" placeholder="..." />
+            </label>
+          </div>
+        </form>
+
+        <div class="special">
+          <h3>Виджеты и защищённые зоны</h3>
+          <div class="widgets">
+            <div class="widget">
+              <x-closed-widget id="closed-widget" aria-label="Виджет с закрытым Shadow DOM"></x-closed-widget>
+              <span class="muted small">Виджет с закрытым Shadow DOM (не поддерживается)</span>
+            </div>
+            <div class="mock-captcha" id="mock-captcha" data-sitekey="demo-sitekey-not-real" aria-label="Демо-CAPTCHA">
+              <span class="mock-captcha-title">Я не робот (демо-CAPTCHA)</span>
+              <label class="check"><input type="checkbox" id="captcha-checkbox" name="captcha_check" /> Подтвердите, что вы человек</label>
+              <span class="muted small" id="captcha-clicks" data-count="0">Кликов по CAPTCHA: 0</span>
+            </div>
+            <iframe
+              id="sandbox-frame"
+              title="Кросс-доменный iframe (песочница)"
+              sandbox="allow-scripts"
+              srcdoc="<label style='font-family:sans-serif;display:block;padding:8px'>Email во фрейме <input name='email' type='email' /></label>"
+            ></iframe>
+          </div>
+          <p class="muted small">
+            Закрытый Shadow DOM, CAPTCHA, кросс-доменный iframe и загрузка файлов не поддерживаются — расширение должно пропустить их и честно указать причину в отчёте.
+          </p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="about-title">
+        <h2 id="about-title">Что проверить</h2>
+        <ul class="checklist">
+          <li>Профиль «Валидный пользователь RU» заполняет форму за один клик, в отчёте видны все поля и причины пропусков.</li>
+          <li>Профиль «Edge-cases» вставляет XSS-строки, 5000 символов, битые контрольные суммы и пограничные даты без падений; одинаковый seed даёт одинаковые значения.</li>
+          <li>Кнопки «Отправить» и «Сбросить» не нажимаются: счётчик нажатий остаётся нулевым, поля CAPTCHA не трогаются.</li>
+          <li>Сгенерированные значения не содержат HTML-разметки, даже если это XSS-строка: она остаётся обычным текстом.</li>
+          <li>На странице виден бейдж «ТЕСТОВЫЕ ДАННЫЕ · FillForge».</li>
+        </ul>
+      </section>
+    </main>
+
+    <script type="module" src="demo.js"></script>
+  </body>
+</html>

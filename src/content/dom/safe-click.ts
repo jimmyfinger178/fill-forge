@@ -23,26 +23,21 @@ export function clickRefusal(el: Element): string | null {
   while (node) {
     const tag = node.tagName;
     if (tag === 'A') return 'ссылка';
-    if (tag === 'BUTTON' || tag === 'AREA' || tag === 'SUMMARY') {
-      const isWidgetButton = tag === 'BUTTON' && (WIDGET_ROLES.has(roleOf(node)) || node.hasAttribute('aria-haspopup') || node.hasAttribute('aria-expanded') || node.hasAttribute('aria-controls'));
-      if (!isWidgetButton) return 'кнопка или элемент навигации';
-    }
     const role = roleOf(node);
-    const hasButtonRole = role === 'button' || role === 'link' || role === 'menuitem' && !WIDGET_ROLES.has(role);
-    const hasWidgetRole = WIDGET_ROLES.has(role) || node.hasAttribute('aria-haspopup') || node.hasAttribute('aria-expanded') || node.hasAttribute('aria-controls');
-    if (hasButtonRole && !hasWidgetRole) return 'элемент с ролью кнопки или ссылки';
+    const looksLikeWidget = WIDGET_ROLES.has(role) || node.hasAttribute('aria-haspopup') || node.hasAttribute('aria-expanded') || node.hasAttribute('aria-controls');
+    if (tag === 'AREA' || tag === 'SUMMARY') return 'кнопка или элемент навигации';
+    if (tag === 'BUTTON') {
+      const type = buttonType(node);
+      if (type === 'submit' || type === 'reset') return 'кнопка отправки формы';
+      if (!looksLikeWidget) return 'обычная кнопка';
+      if (!first) return 'элемент внутри кнопки';
+    }
+    const hasButtonRole = role === 'button' || role === 'link';
+    if (hasButtonRole && !looksLikeWidget) return 'элемент с ролью кнопки или ссылки';
 
     if (tag === 'INPUT') {
       const type = (node.getAttribute('type') ?? 'text').toLowerCase();
       if (REFUSED_INPUT_TYPES.has(type)) return 'кнопка формы';
-    }
-    if (tag === 'BUTTON') {
-      const role = roleOf(node);
-      const type = buttonType(node);
-      if (type === 'submit' || type === 'reset') return 'кнопка отправки формы';
-      const looksLikeWidget = WIDGET_ROLES.has(role) || node.hasAttribute('aria-haspopup') || node.hasAttribute('aria-expanded') || node.hasAttribute('aria-controls');
-      if (!looksLikeWidget) return 'обычная кнопка';
-      if (!first) return 'элемент внутри кнопки';
     }
     first = false;
     if (node.parentElement) {

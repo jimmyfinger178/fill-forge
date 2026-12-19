@@ -25,20 +25,47 @@ function tokenize(value: string): string[] {
 
 interface Signals {
   auto: string;
+  /** Tokens and raw text from name/id/label/autocomplete (reliable, author-written hints). */
+  strongTokens: Set<string>;
+  strongRaw: string;
+  /** Tokens and raw text from placeholder/aria-label (weaker hints, often example text). */
+  weakTokens: Set<string>;
+  weakRaw: string;
+  /** All tokens combined; used by exclusion lists and control semantics. */
   tokens: Set<string>;
   raw: string;
 }
 
 function collectSignals(field: FieldDescriptor): Signals {
-  const sources: SignalSource[] = ['name', 'id', 'label', 'placeholder', 'ariaLabel'];
-  const tokens = new Set<string>();
-  let raw = '';
-  for (const source of sources) {
+  const strongSources: SignalSource[] = ['autocomplete', 'name', 'id', 'label'];
+  const weakSources: SignalSource[] = ['placeholder', 'ariaLabel'];
+  const strongTokens = new Set<string>();
+  const weakTokens = new Set<string>();
+  let strongRaw = '';
+  let weakRaw = '';
+  for (const source of strongSources) {
     const value = field[source] ?? '';
-    raw += ' ' + value;
-    for (const token of tokenize(value)) tokens.add(token);
+    strongRaw += ' ' + value;
+    for (const token of tokenize(value)) strongTokens.add(token);
   }
-  return { auto: field.autocomplete.trim().toLowerCase(), tokens, raw: raw.toLowerCase() };
+  // autocomplete is matched as whole tokens via hasAuto; keep it out of raw patterns
+  // (the raw string deliberately omits it, as before), but its words are strong tokens.
+  strongTokens.delete('autocomplete');
+  for (const source of weakSources) {
+    const value = field[source] ?? '';
+    weakRaw += ' ' + value;
+    for (const token of tokenize(value)) weakTokens.add(token);
+  }
+  const tokens = new Set<string>([...strongTokens, ...weakTokens]);
+  return {
+    auto: field.autocomplete.trim().toLowerCase(),
+    strongTokens,
+    strongRaw: strongRaw.toLowerCase(),
+    weakTokens,
+    weakRaw: weakRaw.toLowerCase(),
+    tokens,
+    raw: `${strongRaw} ${weakRaw}`.toLowerCase(),
+  };
 }
 
 function hasAny(tokens: Set<string>, list: readonly string[]): boolean {
@@ -222,12 +249,14 @@ function isLikelyNameToken(token: string): boolean {
   return token === 'фио' || token === 'fio';
 }
 
-function applyRule(rule: TypeRule, field: FieldDescriptor, signals: Signals): boolean {
+function ruleMatches(rule: TypeRule, field: FieldDescriptor, signals: Signals, tier: 'strong' | 'weak'): boolean {
   if (rule.excludes && rule.excludes.some((t) => signals.tokens.has(t))) return false;
   if (rule.extra && rule.extra(field)) return true;
-  if (rule.autos && hasAuto(signals.auto, rule.autos)) return true;
-  if (rule.tokens && hasAny(signals.tokens, rule.tokens)) return true;
-  if (rule.tokenPatterns && rule.tokenPatterns.some((re) => re.test(signals.raw))) return true;
+  const tokens = tier === 'strong' ? signals.strongTokens : signals.weakTokens;
+  if (tier === 'strong' && rule.autos && hasAuto(signals.auto, rule.autos)) return true;
+  if (rule.tokens && rule.tokens.some((t) => tokens.has(t))) return true;
+  const raw = tier === 'strong' ? signals.strongRaw : signals.weakRaw;
+  if (rule.tokenPatterns && rule.tokenPatterns.some((re) => re.test(raw))) return true;
   return false;
 }
 
@@ -270,8 +299,17 @@ export function classifyField(field: FieldDescriptor): DataType | null {
 
   let best: TypeRule | null = null;
   for (const rule of RULES) {
-    if (!applyRule(rule, field, signals)) continue;
+    if (!ruleMatches(rule, field, signals, 'strong')) continue;
     if (!best || rule.priority > best.priority) best = rule;
+  }
+  // Placeholder and aria-label are examples often written by the author of the form
+  // ("Иван", "name@example.com", "Город, улица, дом"). They are used only when the
+  // reliable hints (name, id, label, autocomplete) did not identify the field.
+  if (!best) {
+    for (const rule of RULES) {
+      if (!ruleMatches(rule, field, signals, 'weak')) continue;
+      if (!best || rule.priority > best.priority) best = rule;
+    }
   }
   if (best) return best.type;
 

@@ -95,6 +95,18 @@ describe('classifyField: names, labels and placeholders (RU and EN)', () => {
     expect(classifyField(d({ id: value }))).toBe(expected);
   });
 
+  it('reliable hints (name, label, autocomplete) win over example text in placeholder', () => {
+    // "Адрес" with a placeholder that starts with "Город" is still an address, not a city.
+    expect(classifyField(d({ name: 'address', label: 'Адрес', placeholder: 'Город, улица, дом, квартира', autocomplete: 'street-address' }))).toBe('address');
+    expect(classifyField(d({ name: 'address', label: 'Адрес', placeholder: 'Город, улица, дом' }))).toBe('address');
+    expect(classifyField(d({ name: 'first_name', label: 'Имя', placeholder: 'Иван' }))).toBe('firstName');
+    expect(classifyField(d({ name: 'email', label: 'Email', placeholder: 'name@example.com' }))).toBe('email');
+    expect(classifyField(d({ name: 'phone', label: 'Телефон', placeholder: '+7 (___) ___-__-__' }))).toBe('phone');
+    // Placeholder is still used when there are no stronger hints.
+    expect(classifyField(d({ placeholder: 'Введите email' }))).toBe('email');
+    expect(classifyField(d({ name: 'field_1', placeholder: 'Введите email' }))).toBe('email');
+  });
+
   it('works with placeholder and aria-label only', () => {
     expect(classifyField(d({ placeholder: 'Введите email' }))).toBe('email');
     expect(classifyField(d({ ariaLabel: 'Ваш телефон' }))).toBe('phone');
