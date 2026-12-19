@@ -237,18 +237,17 @@ Open-core: ядро и базовые профили — бесплатно по
 - **Как купить:** GitHub Issue по шаблону [«Запрос лицензии»](.github/ISSUE_TEMPLATE/license.yml) → владелец присылает реквизиты (ЮKassa или Boosty для России, Gumroad или Lemon Squeezy для остальных стран) → после оплаты ключ выпускается скриптом `npm run license:issue` и отправляется лично. Автоматической оплаты внутри расширения нет и не планируется — расширение не делает сетевых запросов.
 - **Возвраты:** 14 дней с момента оплаты, если Pro-функции не работают по вине расширения и проблему не удалось решить; условия — в [docs/monetization.md](docs/monetization.md#возвраты).
 - **Лендинг:** [site/index.html](site/index.html) (деплой на GitHub Pages workflow [.github/workflows/pages.yml](.github/workflows/pages.yml)), публикуется по адресу `https://jimmyfinger178.github.io/fill-forge/` — он же указан в `homepage_url` манифеста. Лендинг статический: system-шрифты, локальные скриншоты, ноль внешних запросов.
-- **Магазины:** готовятся Chrome Web Store (регистрация разработчика $5) и Microsoft Edge Add-ons (бесплатно). Тексты листинга RU/EN, single purpose, обоснование разрешений, иконки, promo-плитка 440×280 и скриншоты 1280×800 — в [store-assets/](store-assets/) и [docs/store-submission.md](docs/store-submission.md). Статус: **листинги подготовлены, но ещё не поданы**; установка доступна из [GitHub Releases](https://github.com/jimmyfinger178/fill-forge/releases) и из исходников.
+- **Магазины:** в планах публикация в Chrome Web Store (регистрация разработчика $5) и Microsoft Edge Add-ons (бесплатно). Сейчас установка доступна из [GitHub Releases](https://github.com/jimmyfinger178/fill-forge/releases) и из исходников.
 - **Приватность:** [PRIVACY.md](PRIVACY.md) (краткая версия для магазинов) и [docs/privacy.md](docs/privacy.md) (полная политика). Ноль сбора данных, ноль сети, только `chrome.storage.local`/`session`.
 - **История изменений:** [CHANGELOG.md](CHANGELOG.md).
 
-## Для преподавателя и студента
+## Пробная демонстрация
 
-Расширение удобно разбирать как учебный пример безопасного браузерного расширения: DOM-free ядро, тестируемые генераторы, строгий аудит исходников и бандлов (`npm run check:security`), e2e на реальном Chromium. Путь без оплаты:
+Расширение можно показывать как пример браузерного расширения: изолированное DOM-free ядро, тестируемые генераторы, аудит исходников и бандлов, e2e на реальном Chromium. Оплата для демонстрации не нужна: бесплатные функции доступны сразу, Pro-функции открываются кнопкой «Попробовать Pro — 14 дней» или публичным demo-ключом.
 
-1. `npm ci && npm run verify` — типы, 547 unit/DOM-тестов, сборка, аудит безопасности; `npm run test:e2e` — 15 e2e-сценариев на реальном Chromium (9 в `fill.spec.ts`, 6 в `pro.spec.ts`; нужен `npx playwright install chromium`).
-2. Открыть демо-страницу (`npm run demo`) и разобрать заполнение, отчёт и правила.
-3. Pro-функции в учебных целях открываются кнопкой «Попробовать Pro — 14 дней» или публичным demo-ключом из README — платить ничего не нужно.
-4. Условия использования: ядро — [MIT](LICENSE); `src/pro/` — [LICENSE-PRO](LICENSE-PRO) (source-available для оценки и учёбы, коммерческое использование требует лицензии).
+Сборка и проверка: `npm ci && npm run verify` (типы, 547 unit/DOM-тестов, сборка, аудит безопасности) и `npm run test:e2e` (15 сценариев на реальном Chromium; нужен `npx playwright install chromium`); демо-страница — `npm run demo`.
+
+Условия использования: ядро — [MIT](LICENSE); `src/pro/` — [LICENSE-PRO](LICENSE-PRO) (source-available для оценки и учёбы; коммерческое использование требует Pro/Team-лицензии).
 
 Документация: [архитектура](docs/architecture.md), [безопасность](docs/security.md), [ограничения](docs/limitations.md), [цены](docs/pricing.md), [монетизация](docs/monetization.md).
 
