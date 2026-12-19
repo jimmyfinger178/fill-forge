@@ -257,16 +257,21 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
     actionsRow.append(fillBtn, copyBtn);
     form.append(actionsRow);
 
+    if (state.notice) form.append(el('p', { className: 'notice ok', text: state.notice, testId: 'notice' }));
+    form.append(el('p', { className: 'muted small', text: 'Заполнение не отправляет форму. CAPTCHA и загрузка файлов пропускаются с указанием причины.' }));
+    root.append(form);
+  }
+
+  // ---- Field picker (any regular page, even before the domain is confirmed) ----
+  if (!state.restricted && state.hostname !== null) {
+    const pickSection = el('section', { className: 'section pick', testId: 'pick' });
     const pickRow = el('div', { className: 'row' },
       el('button', { className: 'btn ghost grow', text: 'Выбрать поле на странице', attrs: { type: 'button', title: 'Создать правило для поля: кликните по полю на странице' }, testId: 'pick-field' }),
     );
     (pickRow.firstElementChild as HTMLButtonElement).addEventListener('click', actions.onPickField);
-    form.append(pickRow);
-    form.append(el('p', { className: 'muted small', text: 'Правило поля применяется после проверок безопасности (guards) и до распознавания типа. Значения правил не показываются в отчёте.' }));
-
-    if (state.notice) form.append(el('p', { className: 'notice ok', text: state.notice, testId: 'notice' }));
-    form.append(el('p', { className: 'muted small', text: 'Заполнение не отправляет форму. CAPTCHA и загрузка файлов пропускаются с указанием причины.' }));
-    root.append(form);
+    pickSection.append(pickRow);
+    pickSection.append(el('p', { className: 'muted small', text: 'Правило поля применяется после проверок безопасности (guards) и до распознавания типа. Значения правил не показываются в отчёте.' }));
+    root.append(pickSection);
   }
 
   // ---- Site rules (for any regular page, even before the domain is confirmed) ----

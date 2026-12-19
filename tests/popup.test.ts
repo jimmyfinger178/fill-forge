@@ -52,7 +52,7 @@ describe('popup: unconfirmed domain', () => {
       onSendMessage: (_tabId, message) => {
         const type = (message as { type?: string }).type;
         if (type === 'ff:fill') return Promise.resolve({ ok: true, kind: 'fill', report: report() });
-        return Promise.resolve({ ok: true, kind: 'pong', hostname: 'example.test', version: '0.2.0' });
+        return Promise.resolve({ ok: true, kind: 'pong', hostname: 'example.test', version: '0.3.0' });
       },
     });
     const root = mountRoot();
@@ -419,7 +419,7 @@ describe('popup: field rules UI', () => {
   });
 
   it('allows creating rules on an unconfirmed domain (picker does not fill anything)', async () => {
-    installChromeMock({
+    const mock = installChromeMock({
       tabs: [{ id: 4, url: 'https://fresh.test/form' }],
       onSendMessage: () => Promise.resolve({ ok: true, kind: 'pick', message: 'Выберите поле' }),
     });
@@ -429,6 +429,16 @@ describe('popup: field rules UI', () => {
     await controller.refresh();
     expect(root.querySelector('[data-testid="confirm-card"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="fill"]')).toBeNull();
+    // The picker button is available before the domain is confirmed and does not fill anything.
+    const pick = buttonByTestId(root, 'pick-field') as HTMLButtonElement;
+    expect(pick.textContent).toBe('Выбрать поле на странице');
+    pick.click();
+    await flush();
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('[data-testid="confirm-card"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="report"]')).toBeNull();
+    expect(mock.calls.executeScript).toEqual([{ tabId: 4, files: ['content.js'] }]);
+    expect(mock.calls.sendMessage[0]).toEqual({ tabId: 4, message: { type: 'ff:pick' } });
     (buttonByTestId(root, 'toggle-rules') as HTMLButtonElement).click();
     await flush();
     expect(root.textContent ?? '').toContain('Правил пока нет');
