@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FillForge — тестовые данные в веб-формы за один клик</title>
-    <meta name="description" content="FillForge — расширение для Chromium, которое заполняет веб-формы реалистичными тестовыми данными по клику. Ноль сети, минимальные разрешения, честный отчёт по каждому полю. Бесплатное ядро, Pro для команд." />
+    <meta name="description" content="FillForge — расширение для Chromium, которое заполняет веб-формы реалистичными тестовыми данными по клику. Ноль сети, минимальные разрешения, подробный отчёт по каждому полю. Бесплатное ядро, Pro для команд." />
     <meta name="theme-color" content="#4338ca" />
     <meta property="og:title" content="FillForge — тестовые данные в веб-формы за один клик" />
     <meta property="og:description" content="Заполняет формы реалистичными тестовыми данными по клику. Всё локально, без сети и телеметрии. Для QA и frontend-разработчиков." />
@@ -51,7 +51,7 @@
           </div>
           <figure class="hero-shot">
             <img src="screenshots/demo-filled.png" width="1280" height="900" alt="Демо-страница FillForge после заполнения профилем «Валидный пользователь RU»" />
-            <figcaption>Демо-форма после заполнения. Скриншот сделан автоматически в e2e-тестах на реальном Chromium.</figcaption>
+            <figcaption>Демо-форма после заполнения профилем «Валидный пользователь RU».</figcaption>
           </figure>
         </div>
       </section>
@@ -67,7 +67,7 @@
             <p>Никаких <code>submit()</code>, кликов по кнопкам «Отправить», ссылкам и CAPTCHA. Загрузка файлов пропускается.</p>
           </div>
           <div class="band-item">
-            <h2>Честный отчёт</h2>
+            <h2>Отчёт по каждому полю</h2>
             <p>Каждое поле получает статус «Заполнено», «Пропущено» или «Неизвестно» с причиной на русском. Молчаливых пропусков нет.</p>
           </div>
         </div>
@@ -88,7 +88,7 @@
             </article>
             <article class="card">
               <h3>Списки по смыслу</h3>
-              <p>Нативные <code>&lt;select&gt;</code> и ARIA-combobox: страны, штаты, месяцы, дни, тип карты, пол, обращение. Подсказки-заглушки никогда не выбираются. Для строгих типов лучше честный <code>option_not_found</code>, чем случайный вариант.</p>
+              <p>Нативные <code>&lt;select&gt;</code> и ARIA-combobox: страны, штаты, месяцы, дни, тип карты, пол, обращение. Подсказки-заглушки никогда не выбираются. Для строгих типов лучше пропуск <code>option_not_found</code>, чем случайный вариант.</p>
             </article>
             <article class="card">
               <h3>Radio-группы</h3>
@@ -117,7 +117,6 @@
       <section class="section alt" id="screenshots">
         <div class="wrap">
           <h2 class="section-title">Скриншоты</h2>
-          <p class="section-lead">Все изображения сделаны в e2e-тестах на офлайн демо-странице и сохранены в репозитории.</p>
           <div class="shots">
             <figure>
               <img loading="lazy" src="screenshots/demo-before.png" width="1280" height="900" alt="Демо-страница до заполнения" />
@@ -232,7 +231,7 @@
             </div>
             <div class="note" id="demo">
               <h3>DEMO-ключ</h3>
-              <p>Для знакомства с Pro опубликован демо-ключ (до 31.12.2030). В интерфейсе он помечается «DEMO-лицензия» и не является коммерческой лицензией.</p>
+              <p>Для знакомства с Pro опубликован демо-ключ (до 31.12.2030). Он публичный по замыслу, в интерфейсе помечается «DEMO-лицензия» и не является коммерческой лицензией.</p>
               <pre class="key" aria-label="Публичный demo-ключ">FF1-eyJ2IjoxLCJpZCI6ImRlbW8tMjAyNi1wdWJsaWMiLCJlZGl0aW9uIjoiZGVtbyIsIm5hbWUiOiJGaWxsRm9yZ2UgRGVtbyIsInNlYXRzIjoxLCJpYXQiOjE3OTc3MDgyNzUsImV4cCI6MTkyNDk5MTk5OX0.oCcy4BNyNBsi9vZMZfJLiexHNt3SyHRwMiTuGV9cJDCtmIn4HoKyWX2h-xUNpjr57y6PGZHI4d10DBf9BLnhBA</pre>
             </div>
           </div>

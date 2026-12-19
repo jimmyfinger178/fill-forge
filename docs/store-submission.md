@@ -38,7 +38,7 @@ FillForge — расширение для Chromium, которое заполн�
 • Поддержка текстовых полей, textarea, date, number, select, ARIA-combobox, чекбоксов и radio-групп (группа — один кандидат в отчёте, «Пол» и «Обращение» согласованы с персоной).
 • Семантический выбор пунктов списков: страны, штаты, месяцы, тип карты, пол, обращение; заглушки не выбираются.
 • Свои правила для полей: кнопка «Выбрать поле на странице» запускает подсветку полей, клик открывает панель с выбором генератора или фиксированного значения. Правило хранится локально для текущего домена и не обходит защиты (CAPTCHA, скрытые, отключённые, readonly, файлы).
-• Честный отчёт по каждому полю с причиной на русском; значения в отчёт не попадают.
+• Подробный отчёт по каждому полю с причиной на русском; значения в отчёт не попадают.
 • Явное подтверждение нового домена, видимый бейдж «ТЕСТОВЫЕ ДАННЫЕ», запуск из контекстного меню.
 • Pro (по ключу, 14-дневный пробный период или demo-ключ): несколько именованных наборов правил на домен, импорт и экспорт наборов JSON, экспорт отчёта в JSON и CSV.
 
@@ -58,7 +58,7 @@ Features:
 • Text inputs, textarea, date, number, select, ARIA comboboxes, checkboxes and radio groups (a group is one candidate in the report; Gender and Salutation follow the persona).
 • Semantic option matching: countries, US states, months, card brands, gender, salutation; placeholder options are never chosen.
 • Custom field rules: "Pick a field on the page" highlights fields, a click opens a panel to choose a generator or a fixed value. Rules are stored locally per domain and never bypass guards (CAPTCHA, hidden, disabled, readonly, file inputs).
-• Honest per-field report with a reason for every skip; field values never appear in reports.
+• Detailed per-field report with a reason for every skip; field values never appear in reports.
 • Explicit domain confirmation, visible "TEST DATA" badge, context-menu launch.
 • Pro (license key, 14-day trial or demo key): multiple named rule sets per domain, JSON import/export of rule sets, JSON/CSV report export.
 

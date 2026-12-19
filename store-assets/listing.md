@@ -20,9 +20,9 @@ FillForge — расширение для Chromium, которое заполн�
   – «Edge-cases» — XSS/SQL-строки, эмодзи, строки до 5000 символов, битые контрольные суммы и несуществующие даты.
 • Воспроизводимость: один seed и профиль дают одни и те же значения и согласованную персону; поле «Повторите пароль» получает то же значение, что и пароль.
 • Поддержка текстовых полей, textarea, date, number, select, ARIA-combobox, чекбоксов и radio-групп. Группа одноимённых radio — один кандидат в отчёте; «Пол» и «Обращение» согласованы с персоной, disabled-варианты не выбираются.
-• Семантический выбор пунктов списков: страны, штаты США, месяцы, тип карты, пол, обращение. Подсказки-заглушки никогда не выбираются; для строгих списков лучше честный пропуск, чем случайное значение.
+• Семантический выбор пунктов списков: страны, штаты США, месяцы, тип карты, пол, обращение. Подсказки-заглушки никогда не выбираются; для строгих списков лучше пропустить поле, чем подставить случайное значение.
 • Пользовательские правила полей: кнопка «Выбрать поле на странице» подсвечивает поля, клик открывает панель с выбором генератора или фиксированного значения. Правило хранится локально для текущего домена, применяется после guards и не обходит CAPTCHA, скрытые, отключённые и readonly поля. В отчёте поле помечается как заполненное правилом, значение в отчёт не попадает.
-• Честный отчёт по каждому полю: «Заполнено» / «Пропущено» / «Неизвестно» и причина на русском.
+• Подробный отчёт по каждому полю: «Заполнено» / «Пропущено» / «Неизвестно» и причина на русском.
 • Явное подтверждение нового домена, видимый бейдж «ТЕСТОВЫЕ ДАННЫЕ · FillForge», запуск из контекстного меню.
 • Pro (лицензионный ключ, 14-дневный пробный период или публичный demo-ключ): несколько именованных наборов правил на домен, импорт и экспорт наборов fillforge.rules/v1, экспорт отчёта в JSON и CSV (без значений полей). Проверка ключа офлайн, без сети.
 
@@ -49,9 +49,9 @@ Features:
   – Edge-cases: XSS/SQL strings, emoji, strings up to 5000 chars, broken checksums and invalid dates.
 • Reproducibility: one seed and profile give the same values and one coherent persona; "Repeat password" gets the same value as the password field.
 • Supports text inputs, textarea, date, number, select, ARIA comboboxes, checkboxes and radio groups. A radio group is one candidate in the report; Gender and Salutation follow the persona; disabled options are never chosen.
-• Semantic option matching: countries, US states, months, card brands, gender, salutation. Placeholder options are never chosen; strict lists honestly skip instead of guessing.
+• Semantic option matching: countries, US states, months, card brands, gender, salutation. Placeholder options are never chosen; strict lists skip the field instead of guessing.
 • Custom field rules: "Pick a field on the page" highlights fields, a click opens a panel to pick a generator or a fixed value. Rules are stored locally per domain, apply after guards and never bypass CAPTCHA, hidden, disabled or readonly fields. The report marks the field as rule-filled and never includes the value.
-• Honest per-field report: Filled / Skipped / Unknown with a reason.
+• Detailed per-field report: Filled / Skipped / Unknown with a reason.
 • Explicit confirmation for new domains, a visible "TEST DATA · FillForge" badge, context-menu launch.
 • Pro (license key, 14-day trial or public demo key): multiple named rule sets per domain, import/export of fillforge.rules/v1 rule sets, JSON and CSV report export without field values. Keys are verified offline, no network.
 
