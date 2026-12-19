@@ -332,7 +332,7 @@ function addStructuralSkip(state: WalkState, element: Element, frame: 'top' | 'i
     max: null,
     multiple: false,
   };
-  state.candidates.push({ key, element, frame, descriptor, label, guard: reason, detail });
+  state.candidates.push({ key, element, frame, descriptor, label, guard: reason, detail, structural: true });
 }
 
 function walkRoot(root: ParentNode, frame: 'top' | 'iframe', scope: string, depth: number, state: WalkState, options: DiscoveryOptions): void {
@@ -352,6 +352,10 @@ function walkRoot(root: ParentNode, frame: 'top' | 'iframe', scope: string, dept
     state.visited++;
 
     const tag = el.tagName.toLowerCase();
+
+    // FillForge's own overlays (badge, confirmation, picker) live in an open shadow root:
+    // their panel controls are UI, never form fields of the page.
+    if (el.hasAttribute('data-fillforge-ui')) continue;
 
     // --- iframes ---
     if (tag === 'iframe' || tag === 'frame') {

@@ -15,4 +15,6 @@ export interface Candidate {
   detail: string | null;
   /** For radio groups: every radio in the group (the representative is `element`). */
   members?: Element[];
+  /** True for structural skips (CAPTCHA container, closed shadow host, unreachable frame): not a form field. */
+  structural?: boolean;
 }

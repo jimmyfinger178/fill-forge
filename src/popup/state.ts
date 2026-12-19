@@ -1,4 +1,5 @@
 // Popup state. All page-provided strings are rendered with textContent only.
+import type { FieldRule } from '../core/rules/model';
 import type { FillCounts, FillReport, UserErrorCode } from '../shared/result';
 
 export interface ProfileView {
@@ -24,6 +25,9 @@ export interface PopupState {
   notice: string | null;
   showDomains: boolean;
   domains: { hostname: string; confirmedAt: number }[];
+  /** Active user rules for the current hostname (values are never rendered in the popup). */
+  rules: FieldRule[];
+  showRules: boolean;
 }
 
 export function emptyCounts(): FillCounts {

@@ -6,7 +6,7 @@ export type OverlayMode = 'badge' | 'confirm';
 
 const HOST_ATTRIBUTE = 'data-fillforge-ui';
 
-function styled<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, styles: Partial<CSSStyleDeclaration>, text?: string): HTMLElementTagNameMap[K] {
+export function styled<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, styles: Partial<CSSStyleDeclaration>, text?: string): HTMLElementTagNameMap[K] {
   const el = doc.createElement(tag);
   for (const key of Object.keys(styles) as (keyof CSSStyleDeclaration)[]) {
     const value = styles[key];
@@ -19,7 +19,7 @@ function styled<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, st
   return el;
 }
 
-const COLORS = {
+export const COLORS = {
   badgeBg: '#1e1b4b',
   badgeText: '#ffffff',
   accent: '#fbbf24',
@@ -46,11 +46,9 @@ export interface ConfirmOverlayOptions {
   onCancel: () => void;
 }
 
-function createHost(doc: Document): { host: HTMLElement; shadow: ShadowRoot } {
-  const existing = doc.querySelector(`[${HOST_ATTRIBUTE}]`);
-  if (existing) existing.remove();
+function makeHost(doc: Document, kind: string): { host: HTMLElement; shadow: ShadowRoot } {
   const host = doc.createElement('div');
-  host.setAttribute(HOST_ATTRIBUTE, '1');
+  host.setAttribute(HOST_ATTRIBUTE, kind);
   host.setAttribute('data-fillforge-version', '1');
   host.style.position = 'fixed';
   host.style.zIndex = '2147483647';
@@ -62,6 +60,22 @@ function createHost(doc: Document): { host: HTMLElement; shadow: ShadowRoot } {
   const parent = doc.documentElement ?? doc.body;
   parent.appendChild(host);
   return { host, shadow };
+}
+
+function createHost(doc: Document): { host: HTMLElement; shadow: ShadowRoot } {
+  const existing = doc.querySelector(`[${HOST_ATTRIBUTE}]`);
+  if (existing) existing.remove();
+  return makeHost(doc, '1');
+}
+
+/**
+ * Dedicated host for the field picker: replaces only a previous picker host and keeps
+ * a badge or confirmation overlay (if any) intact.
+ */
+export function createPickerHost(doc: Document): { host: HTMLElement; shadow: ShadowRoot } {
+  const existing = doc.querySelector(`[${HOST_ATTRIBUTE}="picker"]`);
+  if (existing) existing.remove();
+  return makeHost(doc, 'picker');
 }
 
 /** Small persistent badge: "ТЕСТОВЫЕ ДАННЫЕ · FillForge". */

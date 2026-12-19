@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPopupController } from '../src/popup/controller';
 import { installChromeMock, removeChromeMock } from './helpers/chrome';
 import type { FillReport } from '../src/shared/result';
@@ -299,5 +299,135 @@ describe('popup: confirmed sites management', () => {
     expect(root.querySelector('script')).toBeNull();
     expect(root.textContent ?? '').toContain('<img src=x onerror=alert(1)>');
     expect(root.textContent ?? '').toContain('<b>detail</b>');
+  });
+});
+
+describe('popup: field rules UI', () => {
+  const rule = (overrides: Record<string, unknown> = {}) => ({
+    fieldKey: 'd:email', label: 'Рабочий email', mode: 'fixed', value: 'secret-value@example.test', enabled: true, ...overrides,
+  });
+
+  it('shows the pick button on a confirmed domain and sends ff:pick, then closes the popup', async () => {
+    const mock = installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 1, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 } } },
+      tabs: [{ id: 9, url: 'https://example.test/form' }],
+      onSendMessage: (_tabId, message) => {
+        if ((message as { type?: string }).type === 'ff:pick') return Promise.resolve({ ok: true, kind: 'pick', message: 'Выберите поле' });
+        return Promise.resolve({ ok: true, kind: 'pong', hostname: 'example.test', version: '0.3.0' });
+      },
+    });
+    const root = mountRoot();
+    const closed = vi.fn();
+    const controller = createPopupController(root, { closePopup: closed });
+    await controller.refresh();
+    const pick = buttonByTestId(root, 'pick-field') as HTMLButtonElement;
+    expect(pick.textContent).toBe('Выбрать поле на странице');
+    pick.click();
+    await flush();
+    expect(mock.calls.executeScript).toEqual([{ tabId: 9, files: ['content.js'] }]);
+    expect(mock.calls.sendMessage[0]).toEqual({ tabId: 9, message: { type: 'ff:pick' } });
+    // Starting the picker does not need domain confirmation and does not fill anything.
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('[data-testid="report"]')).toBeNull();
+  });
+
+  it('surfaces a content error when the picker cannot start', async () => {
+    installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 1, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 } } },
+      tabs: [{ id: 9, url: 'https://example.test/form' }],
+      onSendMessage: () => Promise.resolve({ ok: false, kind: 'error', code: 'storage_read_failed', message: 'Не удалось прочитать настройки расширения. Попробуйте ещё раз.' }),
+    });
+    const root = mountRoot();
+    const closed = vi.fn();
+    const controller = createPopupController(root, { closePopup: closed });
+    await controller.refresh();
+    (buttonByTestId(root, 'pick-field') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="error"]')?.textContent ?? '').toContain('Не удалось прочитать настройки');
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('lists site rules, toggles and deletes them, and never renders fixed values', async () => {
+    const mock = installChromeMock({
+      local: {
+        'fillforge:settings': {
+          schemaVersion: 3, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 },
+          rules: {
+            'example.test': [
+              rule(),
+              { fieldKey: 'd:phone', label: 'Запасной телефон', mode: 'generator', generatorId: 'ru:phone', enabled: false },
+            ],
+            'other.test': [rule({ fieldKey: 'd:other', label: 'Чужое правило', value: 'other-secret' })],
+          },
+        },
+      },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+
+    // Collapsed by default: only the counter is visible.
+    expect(buttonByTestId(root, 'toggle-rules')?.textContent).toBe('Правила сайта (2)');
+    expect(root.querySelector('[data-testid="rule-item"]')).toBeNull();
+
+    (buttonByTestId(root, 'toggle-rules') as HTMLButtonElement).click();
+    await flush();
+    const items = Array.from(root.querySelectorAll('[data-testid="rule-item"]'));
+    expect(items).toHaveLength(2);
+    const text = root.textContent ?? '';
+    expect(text).toContain('Рабочий email');
+    expect(text).toContain('генератор: ru:phone');
+    expect(text).toContain('выключено');
+    expect(text).toContain('фиксированное значение (25 символов)');
+    // Hostile/private data is not shown: fixed values of this or other domains never leak.
+    expect(text).not.toContain('secret-value@example.test');
+    expect(text).not.toContain('other-secret');
+    expect(text).not.toContain('Чужое правило');
+
+    // Toggle the generator rule on.
+    const toggles = Array.from(root.querySelectorAll('[data-testid="rule-toggle"]')) as HTMLInputElement[];
+    expect(toggles.map((t) => t.checked)).toEqual([true, false]);
+    toggles[1]?.click();
+    await flush();
+    const savedAfterToggle = mock.local.data['fillforge:settings'] as { rules: Record<string, { fieldKey: string; enabled: boolean }[]> };
+    expect(savedAfterToggle.rules['example.test']?.map((r) => [r.fieldKey, r.enabled])).toEqual([['d:email', true], ['d:phone', true]]);
+    expect(savedAfterToggle.rules['other.test']).toHaveLength(1);
+
+    // Delete the first rule.
+    const deletes = Array.from(root.querySelectorAll('[data-testid="rule-delete"]')) as HTMLButtonElement[];
+    deletes[0]?.click();
+    await flush();
+    const savedAfterDelete = mock.local.data['fillforge:settings'] as { rules: Record<string, { fieldKey: string }[]> };
+    expect(savedAfterDelete.rules['example.test']?.map((r) => r.fieldKey)).toEqual(['d:phone']);
+    expect(root.querySelectorAll('[data-testid="rule-item"]')).toHaveLength(1);
+    expect(buttonByTestId(root, 'toggle-rules')?.textContent).toBe('Скрыть правила сайта (1)');
+  });
+
+  it('shows an empty state and no pick button on a restricted page', async () => {
+    installChromeMock({
+      tabs: [{ id: 1, url: 'chrome://extensions/' }],
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    expect(buttonByTestId(root, 'pick-field')).toBeNull();
+    expect(root.querySelector('[data-testid="rules"]')).toBeNull();
+  });
+
+  it('allows creating rules on an unconfirmed domain (picker does not fill anything)', async () => {
+    installChromeMock({
+      tabs: [{ id: 4, url: 'https://fresh.test/form' }],
+      onSendMessage: () => Promise.resolve({ ok: true, kind: 'pick', message: 'Выберите поле' }),
+    });
+    const root = mountRoot();
+    const closed = vi.fn();
+    const controller = createPopupController(root, { closePopup: closed });
+    await controller.refresh();
+    expect(root.querySelector('[data-testid="confirm-card"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="fill"]')).toBeNull();
+    (buttonByTestId(root, 'toggle-rules') as HTMLButtonElement).click();
+    await flush();
+    expect(root.textContent ?? '').toContain('Правил пока нет');
   });
 });

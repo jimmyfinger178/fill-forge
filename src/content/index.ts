@@ -6,6 +6,8 @@ import { createCatalog, isValidSeed } from '../core/catalog';
 import { createStrategyRegistry } from './strategies/index';
 import { fillPage, DEFAULT_ENGINE_TIMEOUTS } from './engine';
 import { mountConfirmOverlay } from './overlay';
+import { startFieldPicker, type PickerController } from './picker';
+import { sanitizeFieldRule, type FieldRule } from '../core/rules/model';
 import { USER_ERROR_TEXT } from '../shared/reasons.ru';
 import { isContentRequest, type ContentRequest, type ContentResponse, type RuntimeNotification } from '../shared/protocol';
 import type { FillReport } from '../shared/result';
@@ -16,6 +18,7 @@ import {
   normalizeHostname,
   rulesForDomain,
   saveSettings,
+  setDomainRules,
   StorageError,
   type KeyValueArea,
   type Settings,
@@ -74,6 +77,7 @@ function storageErrorMessage(error: unknown): string {
 }
 
 let filling = false;
+let picker: PickerController | null = null;
 
 type FillRequest = Extract<ContentRequest, { type: 'ff:fill' }>;
 
@@ -93,12 +97,89 @@ async function loadSettingsSafe(catalog: CoreCatalog): Promise<{ ok: true; setti
   }
 }
 
+/**
+ * Starts the on-page field picker. The response is immediate: the user then picks a field
+ * on the page and saves the rule from the picker panel, which persists it for this hostname.
+ */
+async function handlePick(): Promise<ContentResponse> {
+  const catalog = createCatalog();
+  const hostname = currentHostname();
+
+  const loaded = await loadSettingsSafe(catalog);
+  if (!loaded.ok) return loaded.response;
+
+  // Restarting the picker replaces the previous one, so listeners and timers never stack.
+  if (picker) {
+    picker.dispose();
+    picker = null;
+  }
+
+  const saveRule = async (rule: FieldRule): Promise<{ ok: true } | { ok: false; message: string }> => {
+    const cleaned = sanitizeFieldRule(rule, { isKnownGenerator: (id) => catalog.generators.has(id) });
+    if (!cleaned) return { ok: false, message: 'Правило не прошло проверку. Проверьте генератор и значение.' };
+    const area = storageArea();
+    if (!area) return { ok: false, message: USER_ERROR_TEXT.storage_write_failed };
+    try {
+      // Re-read before writing: the popup may have changed settings while the picker was open.
+      const fresh = await loadSettings(area, (id) => catalog.profiles.has(id));
+      const existing = rulesForDomain(fresh, hostname);
+      const index = existing.findIndex((item) => item.fieldKey === cleaned.fieldKey);
+      const nextRules = index >= 0
+        ? existing.map((item, i) => (i === index ? cleaned : item))
+        : [...existing, cleaned];
+      const nextSettings = setDomainRules(fresh, hostname, nextRules);
+      await saveSettings(area, nextSettings);
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        message: error instanceof StorageError
+          ? (error.kind === 'read' ? USER_ERROR_TEXT.storage_read_failed : USER_ERROR_TEXT.storage_write_failed)
+          : USER_ERROR_TEXT.storage_write_failed,
+      };
+    }
+  };
+
+  try {
+    const active = startFieldPicker({
+      doc: document,
+      hostname,
+      catalog,
+      saveRule,
+    });
+    picker = active;
+    // The picker may finish on its own (Esc, cancel, saved toast): release the reference.
+    const observer = new MutationObserver(() => {
+      if (!active.host.isConnected) {
+        observer.disconnect();
+        if (picker === active) picker = null;
+      }
+    });
+    try {
+      observer.observe(document.documentElement ?? document, { childList: true });
+      if (document.body) observer.observe(document.body, { childList: true });
+    } catch {
+      // Observation is a convenience only; disposal still removes the overlay.
+    }
+  } catch {
+    return { ok: false, kind: 'error', code: 'unknown', message: USER_ERROR_TEXT.unknown };
+  }
+
+  const message = 'Выберите поле на странице: клик по полю откроет панель правила.';
+  return { ok: true, kind: 'pick', message };
+}
+
 async function handleFill(request: FillRequest): Promise<ContentResponse> {
   const catalog = createCatalog();
   const hostname = currentHostname();
 
   if (filling) {
     return { ok: true, kind: 'pending', message: 'Заполнение уже выполняется. Дождитесь отчёта.' };
+  }
+  // A picker left open must not intercept clicks while the fill runs.
+  if (picker) {
+    picker.dispose();
+    picker = null;
   }
 
   const loaded = await loadSettingsSafe(catalog);
@@ -195,6 +276,14 @@ async function runFill(catalog: CoreCatalog, hostname: string, profileId: string
 export function handleRequest(request: ContentRequest): ContentResponse | Promise<ContentResponse> {
   if (request.type === 'ff:ping') {
     return { ok: true, kind: 'pong', hostname: currentHostname(), version: CONTENT_VERSION };
+  }
+  if (request.type === 'ff:pick') {
+    return handlePick().catch((error: unknown) => ({
+      ok: false as const,
+      kind: 'error' as const,
+      code: 'unknown' as const,
+      message: error instanceof Error && error.message ? error.message : USER_ERROR_TEXT.unknown,
+    }));
   }
   if (request.type === 'ff:fill') {
     return handleFill(request).catch((error: unknown) => ({

@@ -153,3 +153,97 @@ describe('content runtime: context-menu origin', () => {
     expect((mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number> }).confirmedDomains).toEqual({});
   });
 });
+
+describe('content runtime: field picker', () => {
+  function pickerHost(): HTMLElement | null {
+    return document.querySelector('[data-fillforge-ui="picker"]') as HTMLElement | null;
+  }
+
+  it('starts the picker without confirming the domain and saves a rule into storage v3 for this hostname', async () => {
+    const host = window.location.hostname.toLowerCase() || 'file';
+    mock.local.data['fillforge:settings'] = { schemaVersion: 2, profileId: 'ru-valid', seed: 'saved-seed', confirmedDomains: {} };
+    const response = await handleRequest({ type: 'ff:pick' });
+    expect(response).toMatchObject({ ok: true, kind: 'pick' });
+    // No domain confirmation happened and no form field was touched.
+    const settingsAfterStart = mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number>; schemaVersion: number };
+    expect(settingsAfterStart.confirmedDomains).toEqual({});
+    expect(settingsAfterStart.schemaVersion).toBe(3);
+    expect((document.querySelector('[name="email"]') as HTMLInputElement).value).toBe('');
+
+    const hostEl = pickerHost();
+    expect(hostEl).not.toBeNull();
+    const shadow = hostEl?.shadowRoot as ShadowRoot;
+    expect(shadow.textContent ?? '').toContain('Кликните по полю');
+    // The picker's own controls never become fill candidates.
+    const email = document.querySelector('[name="email"]') as HTMLElement;
+    email.click();
+    expect(shadow.textContent ?? '').toContain('d:email');
+
+    // Fill a fixed value through the picker's form and save it.
+    const mode = shadow.querySelector('#ff-pick-mode') as HTMLSelectElement;
+    const fixedOption = Array.from(mode.options).find((o) => o.textContent === 'Фиксированное значение');
+    mode.selectedIndex = fixedOption ? fixedOption.index : 1;
+    mode.dispatchEvent(new Event('change', { bubbles: true }));
+    const valueInput = shadow.querySelector('#ff-pick-value') as HTMLTextAreaElement;
+    valueInput.value = 'qa@example.test';
+    const saveBtn = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === 'Сохранить') as HTMLButtonElement;
+    saveBtn.click();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    const saved = mock.local.data['fillforge:settings'] as { rules: Record<string, { fieldKey: string; mode: string; value?: string; label: string; enabled: boolean }[]> };
+    expect(saved.rules[host]).toHaveLength(1);
+    expect(saved.rules[host]?.[0]).toMatchObject({ fieldKey: 'd:email', mode: 'fixed', value: 'qa@example.test', label: 'Email', enabled: true });
+    expect(shadow.textContent ?? '').toContain('сохранено');
+
+    // The saved rule is applied by the next fill (keep the saved settings, confirm the host in them).
+    const withConfirmation = mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number> };
+    withConfirmation.confirmedDomains[host] = 1;
+    mock.local.data['fillforge:settings'] = withConfirmation;
+    const fill = fillResponse(await handleRequest({ type: 'ff:fill', profileId: 'ru-valid', seed: 'abc', origin: 'popup' }));
+    expect(fill.report.fields.find((f) => f.fieldKey === 'd:email')?.source).toBe('rule');
+    expect((document.querySelector('[name="email"]') as HTMLInputElement).value).toBe('qa@example.test');
+    // The value never leaks into the report.
+    expect(JSON.stringify(fill.report)).not.toContain('qa@example.test');
+  });
+
+  it('a fill request closes an open picker so its listeners do not intercept page clicks', async () => {
+    confirmCurrentHost();
+    await handleRequest({ type: 'ff:pick' });
+    expect(pickerHost()).not.toBeNull();
+    await handleRequest({ type: 'ff:fill', profileId: 'ru-valid', seed: 'abc', origin: 'popup' });
+    expect(pickerHost()).toBeNull();
+  });
+
+  it('replaces a saved rule with the same field key instead of duplicating it', async () => {
+    const host = window.location.hostname.toLowerCase() || 'file';
+    const save = async (value: string): Promise<void> => {
+      await handleRequest({ type: 'ff:pick' });
+      const shadow = pickerHost()?.shadowRoot as ShadowRoot;
+      (document.querySelector('[name="email"]') as HTMLElement).click();
+      const mode = shadow.querySelector('#ff-pick-mode') as HTMLSelectElement;
+      const fixedOption = Array.from(mode.options).find((o) => o.textContent === 'Фиксированное значение');
+      mode.selectedIndex = fixedOption ? fixedOption.index : 1;
+      mode.dispatchEvent(new Event('change', { bubbles: true }));
+      (shadow.querySelector('#ff-pick-value') as HTMLTextAreaElement).value = value;
+      (Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === 'Сохранить') as HTMLButtonElement).click();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    };
+    await save('first@example.test');
+    await save('second@example.test');
+    const saved = mock.local.data['fillforge:settings'] as { rules: Record<string, { fieldKey: string; value?: string }[]> };
+    expect(saved.rules[host]).toHaveLength(1);
+    expect(saved.rules[host]?.[0]?.value).toBe('second@example.test');
+  });
+
+  it('returns a storage error when the rule cannot be persisted and keeps the picker usable', async () => {
+    await handleRequest({ type: 'ff:pick' });
+    const shadow = pickerHost()?.shadowRoot as ShadowRoot;
+    (document.querySelector('[name="email"]') as HTMLElement).click();
+    mock.local.failSet = true;
+    const saveBtn = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === 'Сохранить') as HTMLButtonElement;
+    saveBtn.click();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(shadow.textContent ?? '').toContain('Не удалось сохранить настройки расширения');
+    expect(saveBtn.disabled).toBe(false);
+  });
+});

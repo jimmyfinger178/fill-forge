@@ -10,8 +10,10 @@ import {
   loadSettings,
   normalizeHostname,
   revokeDomain,
+  rulesForDomain,
   saveLastReport,
   saveSettings,
+  setDomainRules,
   StorageError,
   type KeyValueArea,
   type Settings,
@@ -67,7 +69,19 @@ export interface PopupController {
   refresh(): Promise<void>;
 }
 
-export function createPopupController(root: HTMLElement): PopupController {
+export interface PopupControllerOptions {
+  /** Closes the popup after the on-page picker has started (overridable in tests). */
+  closePopup?: () => void;
+}
+
+export function createPopupController(root: HTMLElement, options: PopupControllerOptions = {}): PopupController {
+  const closePopup = options.closePopup ?? (() => {
+    try {
+      window.close();
+    } catch {
+      // ignore
+    }
+  });
   const state: PopupState = {
     hostname: null,
     restricted: true,
@@ -83,6 +97,8 @@ export function createPopupController(root: HTMLElement): PopupController {
     notice: null,
     showDomains: false,
     domains: [],
+    rules: [],
+    showRules: false,
   };
 
   let settings: Settings | null = null;
@@ -155,6 +171,7 @@ export function createPopupController(root: HTMLElement): PopupController {
       state.restricted = tab.restricted || tab.hostname === null;
       state.confirmed = !state.restricted && tab.hostname !== null && isDomainConfirmed(settings, tab.hostname);
     }
+    state.rules = state.restricted || state.hostname === null ? [] : rulesForDomain(settings, state.hostname);
 
     try {
       state.report = await loadLastReport(area);
@@ -360,6 +377,69 @@ export function createPopupController(root: HTMLElement): PopupController {
           state.notice = 'Seed скопирован в буфер обмена.';
         } catch {
           state.notice = 'Не удалось скопировать seed — выделите его и скопируйте вручную.';
+        }
+        paint();
+      })();
+    },
+
+    onPickField(): void {
+      if (state.hostname === null || state.restricted || !tab || tab.restricted) {
+        setError(USER_ERROR_TEXT.restricted_page);
+        paint();
+        return;
+      }
+      // The picker lives on the page: no domain confirmation is needed to create a rule,
+      // and nothing is written into any form field.
+      void (async () => {
+        state.error = null;
+        state.notice = null;
+        const injected = await injectContent(tab.id);
+        if (!injected.ok) {
+          setError(injected.message);
+          paint();
+          return;
+        }
+        const response = await sendToContent(tab.id, { type: 'ff:pick' });
+        if (response.ok && response.kind === 'pick') {
+          closePopup();
+          return;
+        }
+        if (!response.ok) {
+          setError(response.message);
+          paint();
+          return;
+        }
+        setError(USER_ERROR_TEXT.unknown);
+        paint();
+      })();
+    },
+
+    onToggleRules(): void {
+      state.showRules = !state.showRules;
+      paint();
+    },
+
+    onToggleRule(fieldKey: string): void {
+      if (!settings || state.hostname === null) return;
+      const host = state.hostname;
+      const nextRules = rulesForDomain(settings, host).map((rule) => (rule.fieldKey === fieldKey ? { ...rule, enabled: !rule.enabled } : rule));
+      const next = setDomainRules(settings, host, nextRules);
+      void (async () => {
+        if (await persist(next)) {
+          state.rules = rulesForDomain(next, host);
+        }
+        paint();
+      })();
+    },
+
+    onDeleteRule(fieldKey: string): void {
+      if (!settings || state.hostname === null) return;
+      const host = state.hostname;
+      const nextRules = rulesForDomain(settings, host).filter((rule) => rule.fieldKey !== fieldKey);
+      const next = setDomainRules(settings, host, nextRules);
+      void (async () => {
+        if (await persist(next)) {
+          state.rules = rulesForDomain(next, host);
         }
         paint();
       })();

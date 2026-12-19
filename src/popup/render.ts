@@ -1,6 +1,7 @@
 // Popup UI: rendered with DOM APIs and textContent only (no HTML sinks).
 // All visible strings are in Russian; identifiers are English.
 import type { FillReport, FieldReport } from '../shared/result';
+import type { FieldRule } from '../core/rules/model';
 import { countStatuses } from '../shared/result';
 import { REASON_TEXT, STATUS_TEXT, USER_ERROR_TEXT } from '../shared/reasons.ru';
 import type { PopupState } from './state';
@@ -35,6 +36,11 @@ export interface PopupActions {
   onToggleDomains(): void;
   onDismissError(): void;
   onCopySeed(): void;
+  /** Starts the on-page field picker (popup closes when the user goes back to the page). */
+  onPickField(): void;
+  onToggleRules(): void;
+  onToggleRule(fieldKey: string): void;
+  onDeleteRule(fieldKey: string): void;
 }
 
 function formatTime(timestamp: number): string {
@@ -204,9 +210,21 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
     actionsRow.append(fillBtn, copyBtn);
     form.append(actionsRow);
 
+    const pickRow = el('div', { className: 'row' },
+      el('button', { className: 'btn ghost grow', text: 'Выбрать поле на странице', attrs: { type: 'button', title: 'Создать правило для поля: кликните по полю на странице' }, testId: 'pick-field' }),
+    );
+    (pickRow.firstElementChild as HTMLButtonElement).addEventListener('click', actions.onPickField);
+    form.append(pickRow);
+    form.append(el('p', { className: 'muted small', text: 'Правило поля применяется после проверок безопасности (guards) и до распознавания типа. Значения правил не показываются в отчёте.' }));
+
     if (state.notice) form.append(el('p', { className: 'notice ok', text: state.notice, testId: 'notice' }));
     form.append(el('p', { className: 'muted small', text: 'Заполнение не отправляет форму. CAPTCHA и загрузка файлов пропускаются с указанием причины.' }));
     root.append(form);
+  }
+
+  // ---- Site rules (for any regular page, even before the domain is confirmed) ----
+  if (!state.restricted && state.hostname !== null) {
+    root.append(renderRules(state, actions));
   }
 
   // ---- Last report ----
@@ -243,6 +261,58 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
   root.append(el('footer', { className: 'footer' },
     el('span', { className: 'muted small', text: statusFootnote(state.report, fieldsCount) }),
   ));
+}
+
+function ruleModeText(rule: FieldRule): string {
+  if (rule.mode === 'generator') return `генератор: ${rule.generatorId ?? '—'}`;
+  // The fixed value itself is never displayed in the popup, only its presence and length.
+  const length = rule.value?.length ?? 0;
+  return `фиксированное значение (${length} ${plural(length, 'символ', 'символа', 'символов')})`;
+}
+
+function renderRules(state: PopupState, actions: PopupActions): HTMLElement {
+  const section = el('section', { className: 'section rules', testId: 'rules' });
+  const toggle = el('button', {
+    className: 'link-btn',
+    text: state.showRules ? `Скрыть правила сайта (${state.rules.length})` : `Правила сайта (${state.rules.length})`,
+    attrs: { type: 'button', 'aria-expanded': state.showRules ? 'true' : 'false' },
+    testId: 'toggle-rules',
+  });
+  toggle.addEventListener('click', actions.onToggleRules);
+  section.append(toggle);
+
+  if (state.showRules) {
+    section.append(el('p', { className: 'muted small', text: `Домен ${state.hostname ?? ''}: правила применяются только здесь. Число правил не ограничено.` }));
+    if (state.rules.length === 0) {
+      section.append(el('p', { className: 'muted small', text: 'Правил пока нет. Нажмите «Выбрать поле на странице» и укажите поле.' }));
+    } else {
+      const list = el('ul', { className: 'rule-list' });
+      for (const rule of state.rules) {
+        const checkbox = el('input', { attrs: { type: 'checkbox', 'aria-label': `Правило для поля ${rule.label || rule.fieldKey}` }, testId: 'rule-toggle' }) as HTMLInputElement;
+        checkbox.checked = rule.enabled;
+        checkbox.addEventListener('change', () => actions.onToggleRule(rule.fieldKey));
+        const deleteBtn = el('button', {
+          className: 'btn ghost small',
+          text: 'Удалить',
+          attrs: { type: 'button', 'aria-label': `Удалить правило для поля ${rule.label || rule.fieldKey}` },
+          testId: 'rule-delete',
+        });
+        deleteBtn.addEventListener('click', () => actions.onDeleteRule(rule.fieldKey));
+        const item = el('li', { className: 'rule-item', testId: 'rule-item' },
+          el('label', { className: 'rule-check' }, checkbox),
+          el('div', { className: 'rule-info' },
+            el('span', { className: 'rule-label', text: rule.label || rule.fieldKey }),
+            el('span', { className: 'muted small', text: `${ruleModeText(rule)}${rule.enabled ? '' : ' · выключено'}` }),
+            el('span', { className: 'muted small mono', text: rule.fieldKey }),
+          ),
+          deleteBtn,
+        );
+        list.append(item);
+      }
+      section.append(list);
+    }
+  }
+  return section;
 }
 
 function statusFootnote(report: FillReport | null, fieldsCount: number): string {
