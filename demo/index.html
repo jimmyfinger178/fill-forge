@@ -133,17 +133,17 @@
           </fieldset>
 
           <div class="grid">
-            <fieldset class="field radios">
+            <fieldset class="radios">
               <legend>Пол</legend>
               <label class="check"><input type="radio" name="gender" value="male" /> Мужской</label>
               <label class="check"><input type="radio" name="gender" value="female" /> Женский</label>
             </fieldset>
-            <fieldset class="field radios">
+            <fieldset class="radios">
               <legend>Обращение</legend>
               <label class="check"><input type="radio" name="salutation" value="mr" /> Г-н</label>
               <label class="check"><input type="radio" name="salutation" value="ms" /> Г-жа</label>
             </fieldset>
-            <fieldset class="field radios">
+            <fieldset class="radios">
               <legend>Способ доставки</legend>
               <label class="check"><input type="radio" name="delivery" value="courier" /> Курьер</label>
               <label class="check"><input type="radio" name="delivery" value="pickup" checked /> Самовывоз</label>
@@ -511,19 +511,25 @@
           <div class="widgets">
             <div class="widget">
               <x-closed-widget id="closed-widget" aria-label="Виджет с закрытым Shadow DOM"></x-closed-widget>
-              <span class="muted small">Виджет с закрытым Shadow DOM (не поддерживается)</span>
+              <span class="widget-caption">Закрытый Shadow DOM — поле внутри не поддерживается</span>
             </div>
-            <div class="mock-captcha" id="mock-captcha" data-sitekey="demo-sitekey-not-real" aria-label="Демо-CAPTCHA">
-              <span class="mock-captcha-title">Я не робот (демо-CAPTCHA)</span>
-              <label class="check"><input type="checkbox" id="captcha-checkbox" name="captcha_check" /> Подтвердите, что вы человек</label>
-              <span class="muted small" id="captcha-clicks" data-count="0">Кликов по CAPTCHA: 0</span>
+            <div class="widget">
+              <div class="mock-captcha" id="mock-captcha" data-sitekey="demo-sitekey-not-real" aria-label="Демо-CAPTCHA">
+                <span class="mock-captcha-title">Я не робот (демо-CAPTCHA)</span>
+                <label class="check"><input type="checkbox" id="captcha-checkbox" name="captcha_check" /> Подтвердите, что вы человек</label>
+                <span class="muted small" id="captcha-clicks" data-count="0">Кликов по CAPTCHA: 0</span>
+              </div>
+              <span class="widget-caption">Демо-CAPTCHA — расширение её не трогает</span>
             </div>
-            <iframe
-              id="sandbox-frame"
-              title="Кросс-доменный iframe (песочница)"
-              sandbox="allow-scripts"
-              srcdoc="<label style='font-family:sans-serif;display:block;padding:8px'>Email во фрейме <input name='email' type='email' /></label>"
-            ></iframe>
+            <div class="widget">
+              <iframe
+                id="sandbox-frame"
+                title="Кросс-доменный iframe (песочница)"
+                sandbox="allow-scripts"
+                srcdoc="<style>body{margin:0;color:#5b6577;font:13px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}label{display:flex;flex-direction:column;gap:4px;padding:12px;font-size:12px;font-weight:600}input{box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid #d9dfea;border-radius:8px;background:#eef0f6;color:#5b6577;font:400 13px system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}</style><label>Email во фрейме<input name='email' type='email' placeholder='frame@example.test' /></label>"
+              ></iframe>
+              <span class="widget-caption">Кросс-доменный iframe (sandbox) — не поддерживается</span>
+            </div>
           </div>
           <p class="muted small">
             Закрытый Shadow DOM, CAPTCHA, кросс-доменный iframe и загрузка файлов не поддерживаются — расширение должно пропустить их и честно указать причину в отчёте.

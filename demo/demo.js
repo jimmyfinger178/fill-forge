@@ -69,13 +69,18 @@ if (trigger && triggerText && listbox) {
 const closedHost = document.getElementById('closed-widget');
 if (closedHost) {
   const root = closedHost.attachShadow({ mode: 'closed' });
+  const style = document.createElement('style');
+  style.textContent =
+    "label{display:flex;flex-direction:column;gap:4px;font:600 12px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#5b6577}" +
+    "input{box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid #d9dfea;border-radius:8px;background:#eef0f6;color:#5b6577;font:400 13px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}";
   const label = document.createElement('label');
-  label.textContent = 'Поле внутри закрытого Shadow DOM ';
+  label.textContent = 'Email в закрытом Shadow DOM';
   const input = document.createElement('input');
   input.name = 'closed_shadow_email';
   input.type = 'email';
+  input.placeholder = 'closed@example.test';
   label.appendChild(input);
-  root.appendChild(label);
+  root.append(style, label);
 }
 
 // ---- Mock CAPTCHA: counts any interaction and nests an input that must never be filled ----
