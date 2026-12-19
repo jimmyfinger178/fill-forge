@@ -17,7 +17,7 @@
 | Поддержка | `https://github.com/jimmyfinger178/fill-forge/issues` |
 | Исходный код | `https://github.com/jimmyfinger178/fill-forge` |
 
-Для ссылки на политику конфиденциальности на лендинге Pages добавьте в `site/` страницу `privacy.html` (или укажите в кабинете ссылку на `https://github.com/jimmyfinger178/fill-forge/blob/main/PRIVACY.md` — GitHub отдаёт её как HTML-страницу).
+Страница политики на лендинге уже есть: `site/privacy.html` (публикуется вместе с сайтом на GitHub Pages). Альтернатива для кабинета — ссылка на `https://github.com/jimmyfinger178/fill-forge/blob/main/PRIVACY.md` (GitHub отдаёт её как HTML-страницу).
 
 ## 2. Single purpose (одна цель)
 
@@ -102,7 +102,7 @@ Permissions: activeTab (active tab access only after a click), scripting (inject
 | `store-assets/screenshots/07-popup-pro.png` | 1280×800 | Popup с активированным Pro: наборы правил и лицензия |
 | `store-assets/screenshots/08-picker.png` | 1280×800 | Picker: подсветка поля и панель «Правило для поля» |
 
-Скриншоты 1280×800 генерируются e2e-прогоном (`npm run test:e2e`) из Chromium: страница снимается в окне 1280×800, popup вписывается в ту же канву 1280×800 на фоне демо-страницы.
+Скриншоты 1280×800 генерируются e2e-прогоном (`npm run test:e2e`, сценарии `tests/e2e/pro.spec.ts`) из Chromium: страницы (`01`–`05`, `08`) снимаются в окне 1280×800, а кадры popup (`06`, `07`) — это страница popup, отрисованная в канве 1280×800 центрированной колонкой 392px на светлом фоне. Значения полей и значения правил в кадры не попадают.
 
 ## 7. Чеклист подачи
 

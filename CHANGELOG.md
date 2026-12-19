@@ -47,6 +47,7 @@
 - Ручной процесс покупки: GitHub Issue «Запрос лицензии» (`.github/ISSUE_TEMPLATE/license.yml`) → оплата (ЮKassa/Boosty для России, Gumroad/Lemon Squeezy для других стран) → выпуск ключа скриптом → отправка. Политика возвратов — в `docs/monetization.md`.
 - Лендинг `site/index.html` + `site/site.css`: без внешних запросов и шрифтов, возможности, скриншоты, таблица Free/Pro/Team, цены, установка из GitHub Releases, путь преподавателя, приватность, FAQ; деплой на GitHub Pages workflow `.github/workflows/pages.yml` на официальных actions. `homepage_url` в манифесте.
 - Материалы магазинов в `store-assets/`: листинг RU и EN, single purpose, обоснование разрешений, иконки 16/32/48/128, promo-плитка 440×280, скриншоты 1280×800; чеклист подачи в Chrome Web Store и Microsoft Edge Add-ons — `docs/store-submission.md`.
+- E2E (`tests/e2e/pro.spec.ts`, 6 сценариев): picker до подтверждения домена, правила и их применение, Pro-гейты, demo-ключ/триал/ошибки ключей, наборы правил и импорт/экспорт, экспорт отчёта JSON/CSV без значений и с защитой от formula-injection; этот же прогон сохраняет 8 скриншотов листинга 1280×800 в `store-assets/screenshots/`.
 - Документы: `docs/privacy.md` и `PRIVACY.md`, `docs/pricing.md`, обновлённые `docs/monetization.md`, `docs/security.md`, `docs/limitations.md`, `docs/architecture.md`, `README.md`, этот `CHANGELOG.md`.
 - Сканер `scripts/check-security.mjs`: проверка лендинга на внешние ресурсы и инлайн-код, точечное исключение для `homepage_url` манифеста, прежние проверки сохранены.
 
