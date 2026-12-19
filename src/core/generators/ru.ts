@@ -1,55 +1,36 @@
-// Own realistic RU data generators. No external libraries, no network.
+// Realistic RU persona-based generators. No external libraries, no network.
+// Every generator for the valid profiles reads the single persona from ctx.persona,
+// so values of the same type are coherent across the whole plan.
 import {
-  CITIES,
-  CITY_POSTAL_PREFIXES,
+  CAR_MODELS_RU,
   EMAIL_DOMAINS,
   FEMALE_FIRST_NAMES,
   LAST_NAMES_MALE,
   LAST_NAMES_NEUTRAL,
   MALE_FIRST_NAMES,
   MIDDLE_NAME_BASES,
-  ORGANIZATION_NAMES,
-  ORGANIZATION_PREFIXES,
-  ORGANIZATION_SUFFIXES,
+  PLATE_LETTERS_RU,
   PASSWORD_WORDS,
-  STREET_NAMES,
-  STREET_TYPES,
+  INSURANCE_COMPANIES_RU,
+  TEXT_PHRASES_RU,
+  type CarModel,
 } from '../data/dict';
+import { TEXT_PHRASES_EN } from '../data/dict.en';
+import { VIN_CHARS, vinCheckDigit } from '../validators/intl';
 import { completeInn, completeOgrn, completeSnils } from '../validators/ru';
 import { ALPHABET_ALNUM, ALPHABET_LOWER_DIGITS, type Rng } from '../rng';
-import { fitMaxLength, formatDate, transliterate, type Gender, type GeneratorContext, type ValueGenerator } from './types';
+import { deriveMiddleName, type Persona } from '../persona';
+import {
+  addMonths,
+  fitMaxLength,
+  formatCardNumber,
+  formatDate,
+  type Gender,
+  type GeneratorContext,
+  type ValueGenerator,
+} from './types';
 
-const MIDDLE_NAME_EXCEPTIONS: Readonly<Record<string, readonly [string, string]>> = {
-  'Пётр': ['Петрович', 'Петровна'],
-  'Павел': ['Павлович', 'Павловна'],
-  'Лев': ['Львович', 'Львовна'],
-  'Илья': ['Ильич', 'Ильична'],
-  'Никита': ['Никитич', 'Никитична'],
-  'Дмитрий': ['Дмитриевич', 'Дмитриевна'],
-  'Ярослав': ['Ярославович', 'Ярославовна'],
-  'Даниил': ['Даниилович', 'Данииловна'],
-  'Егор': ['Егорович', 'Егоровна'],
-  'Фёдор': ['Фёдорович', 'Фёдоровна'],
-};
-
-/** Derives a patronymic from a base name. Pure and deterministic. */
-export function deriveMiddleName(base: string, gender: Gender): string {
-  const exception = MIDDLE_NAME_EXCEPTIONS[base];
-  if (exception) return gender === 'male' ? exception[0] : exception[1];
-  if (base.endsWith('ий')) {
-    const stem = base.slice(0, -2);
-    return gender === 'male' ? `${stem}ьевич` : `${stem}ьевна`;
-  }
-  if (base.endsWith('ей') || base.endsWith('ай')) {
-    const stem = base.slice(0, -2);
-    return gender === 'male' ? `${stem}еевич` : `${stem}еевна`;
-  }
-  if (base.endsWith('а')) {
-    const stem = base.slice(0, -1);
-    return gender === 'male' ? `${stem}ич` : `${stem}ична`;
-  }
-  return gender === 'male' ? `${base}ович` : `${base}овна`;
-}
+export { deriveMiddleName };
 
 export interface Person {
   gender: Gender;
@@ -58,17 +39,9 @@ export interface Person {
   middleName: string;
 }
 
-export function pickPerson(rng: Rng, gender: Gender): Person {
-  const firstName = gender === 'male' ? rng.pick(MALE_FIRST_NAMES) : rng.pick(FEMALE_FIRST_NAMES);
-  let lastName: string;
-  if (rng.bool(0.1)) {
-    lastName = rng.pick(LAST_NAMES_NEUTRAL);
-  } else {
-    const male = rng.pick(LAST_NAMES_MALE);
-    lastName = gender === 'male' ? male : `${male}а`;
-  }
-  const middleName = deriveMiddleName(rng.pick(MIDDLE_NAME_BASES), gender);
-  return { gender, firstName, lastName, middleName };
+function requirePersona(ctx: GeneratorContext): Persona {
+  if (!ctx.persona) throw new Error('Persona generator used without a persona');
+  return ctx.persona;
 }
 
 function fit(value: string): (ctx: GeneratorContext) => string {
@@ -76,245 +49,395 @@ function fit(value: string): (ctx: GeneratorContext) => string {
 }
 
 function pickCity(rng: Rng): string {
-  return rng.pick(CITIES);
-}
-
-function randomBirthDate(rng: Rng): { day: number; month: number; year: number } {
-  const year = rng.int(1960, 2005);
-  const month = rng.int(1, 12);
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const day = rng.int(1, daysInMonth);
-  return { day, month, year };
+  return rng.pick(['Москва', 'Санкт-Петербург', 'Новосибирск', 'Екатеринбург', 'Казань', 'Нижний Новгород', 'Самара', 'Краснодар']);
 }
 
 export const RU_GENERATORS: readonly ValueGenerator[] = [
   {
     id: 'ru:firstName',
     title: 'Имя',
-    generate: (ctx) => fit(ctx.rng.pick(ctx.gender === 'male' ? MALE_FIRST_NAMES : FEMALE_FIRST_NAMES))(ctx),
+    generate: (ctx) => fit(requirePersona(ctx).firstName)(ctx),
   },
   {
     id: 'ru:lastName',
     title: 'Фамилия',
-    generate: (ctx) => {
-      if (ctx.rng.bool(0.1)) return fit(ctx.rng.pick(LAST_NAMES_NEUTRAL))(ctx);
-      const male = ctx.rng.pick(LAST_NAMES_MALE);
-      return fit(ctx.gender === 'male' ? male : `${male}а`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).lastName)(ctx),
   },
   {
     id: 'ru:middleName',
     title: 'Отчество',
-    generate: (ctx) => fit(deriveMiddleName(ctx.rng.pick(MIDDLE_NAME_BASES), ctx.gender))(ctx),
+    generate: (ctx) => fit(requirePersona(ctx).middleName)(ctx),
   },
   {
     id: 'ru:fullName',
     title: 'ФИО',
-    generate: (ctx) => {
-      const person = pickPerson(ctx.rng, ctx.gender);
-      return fit(`${person.lastName} ${person.firstName} ${person.middleName}`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).fullName)(ctx),
   },
   {
     id: 'ru:email',
     title: 'Email',
-    generate: (ctx) => {
-      const person = pickPerson(ctx.rng, ctx.gender);
-      const local = `${transliterate(person.firstName)}.${transliterate(person.lastName)}${ctx.rng.int(10, 99)}`;
-      const domain = ctx.rng.pick(EMAIL_DOMAINS);
-      return fit(`${local}@${domain}`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).email)(ctx),
   },
   {
     id: 'ru:password',
     title: 'Пароль',
-    generate: (ctx) => {
-      const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-      const lower = 'abcdefghijkmnopqrstuvwxyz';
-      const digits = '23456789';
-      const symbols = '!@#$%^&*-_=+';
-      const all = upper + lower + digits + symbols;
-      const max = ctx.field.maxLength;
-      const length = max !== null && max > 0 ? Math.min(16, max) : 16;
-      const rng = ctx.rng;
-      const chars: string[] = [];
-      if (length >= 4) {
-        chars.push(rng.pick([...upper]), rng.pick([...lower]), rng.pick([...digits]), rng.pick([...symbols]));
-      }
-      while (chars.length < length) chars.push(rng.pick([...all]));
-      // Ensure the first character is a letter so password managers and validators are happy.
-      if (length >= 1 && !/^[A-Za-z]$/.test(chars[0] ?? '')) {
-        const letterIndex = chars.findIndex((c) => /^[A-Za-z]$/.test(c));
-        if (letterIndex > 0) {
-          const first = chars[0];
-          const letter = chars[letterIndex];
-          if (first !== undefined && letter !== undefined) {
-            chars[0] = letter;
-            chars[letterIndex] = first;
-          }
-        } else if (letterIndex === -1) {
-          chars[0] = rng.pick([...lower]);
-        }
-      }
-      return rng.shuffle(chars).join('');
-    },
+    generate: (ctx) => generatePassword(ctx.rng, ctx.field.maxLength),
   },
   {
     id: 'ru:phone',
     title: 'Телефон',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      const code = rng.pick(['900', '901', '903', '905', '906', '908', '909', '910', '911', '912', '915', '916', '919', '925', '926', '929', '930', '936', '938', '950', '953', '958', '962', '963', '964', '965', '966', '967', '968', '977', '985', '986', '987', '988', '989', '991', '995', '996', '999']);
-      const a = String(rng.int(0, 999)).padStart(3, '0');
-      const b = String(rng.int(0, 99)).padStart(2, '0');
-      const c = String(rng.int(0, 99)).padStart(2, '0');
-      return fit(`+7 (${code}) ${a}-${b}-${c}`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).phone.phone)(ctx),
   },
   {
     id: 'ru:birthDate',
     title: 'Дата рождения',
     generate: (ctx) => {
-      const { day, month, year } = randomBirthDate(ctx.rng);
-      return formatDate(day, month, year, ctx.field);
+      const p = requirePersona(ctx);
+      return formatDate(p.birthDay, p.birthMonth, p.birthYear, ctx.field, 'ru-RU');
     },
   },
   {
     id: 'ru:date',
     title: 'Дата',
     generate: (ctx) => {
-      const { day, month, year } = randomBirthDate(ctx.rng);
-      return formatDate(day, month, year, ctx.field);
+      // A neutral date (not tied to the persona): tomorrow + 1..365 days from now.
+      const date = addMonths(ctx.now + 86_400_000, ctx.rng.int(0, 11));
+      return formatDate(date.day, date.month, date.year, ctx.field, 'ru-RU');
     },
   },
   {
     id: 'ru:city',
     title: 'Город',
-    generate: (ctx) => fit(pickCity(ctx.rng))(ctx),
+    generate: (ctx) => fit(requirePersona(ctx).city)(ctx),
   },
   {
     id: 'ru:address',
     title: 'Адрес',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      const city = pickCity(rng);
-      const street = `${rng.pick(STREET_TYPES)} ${rng.pick(STREET_NAMES)}`;
-      const building = rng.int(1, 120);
-      const apartment = rng.int(1, 300);
-      return fit(`${city}, ${street}, д. ${building}, кв. ${apartment}`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).addressFull)(ctx),
   },
   {
     id: 'ru:postalCode',
     title: 'Почтовый индекс',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      const prefixes = CITY_POSTAL_PREFIXES[pickCity(rng)] ?? [String(rng.int(100, 699))];
-      const prefix = rng.pick(prefixes);
-      const tail = String(rng.int(0, 99)).padStart(2, '0');
-      return fit(`${prefix}${tail}`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).postalCode)(ctx),
   },
   {
     id: 'ru:login',
     title: 'Логин',
-    generate: (ctx) => {
-      const person = pickPerson(ctx.rng, ctx.gender);
-      const base = `${transliterate(person.firstName)}_${transliterate(person.lastName)}`;
-      const clean = base.replace(/[^a-z_]/g, '').slice(0, 24) || 'user';
-      return fit(`${clean}${ctx.rng.int(10, 999)}`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).login)(ctx),
   },
   {
     id: 'ru:organization',
     title: 'Организация',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      return fit(`${rng.pick(ORGANIZATION_PREFIXES)} «${rng.pick(ORGANIZATION_NAMES)} ${rng.pick(ORGANIZATION_SUFFIXES)}»`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).organization)(ctx),
   },
   {
     id: 'ru:inn',
     title: 'ИНН',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      // 12-digit ИНН of an individual: region code + 2 digits + 6 serial digits + 2 control digits.
-      const region = String(rng.int(1, 92)).padStart(2, '0');
-      const body = region + rng.string(8, '0123456789');
-      return fit(completeInn(body) ?? body + '00')(ctx);
-    },
-  },
-  {
-    id: 'ru:innOrg',
-    title: 'ИНН организации',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      const region = String(rng.int(1, 92)).padStart(2, '0');
-      const body = region + rng.string(7, '0123456789');
-      return fit(completeInn(body) ?? body + '0')(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).inn)(ctx),
   },
   {
     id: 'ru:snils',
     title: 'СНИЛС',
-    generate: (ctx) => {
-      const body = ctx.rng.string(9, '0123456789');
-      return fit(completeSnils(body) ?? `${body}00`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).snils)(ctx),
   },
   {
     id: 'ru:ogrn',
     title: 'ОГРН',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      const first = rng.pick(['1', '5']);
-      // Digits 3-4 encode the year of registration (00-99).
-      const body = first + String(rng.int(0, 99)).padStart(2, '0') + rng.string(9, '0123456789');
-      return fit(completeOgrn(body) ?? `${body}0`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).ogrn)(ctx),
   },
   {
     id: 'ru:ogrnip',
     title: 'ОГРНИП',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      const body = '3' + String(rng.int(4, 24)).padStart(2, '0') + rng.string(11, '0123456789');
-      return fit(completeOgrn(body) ?? `${body}0`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).ogrnip)(ctx),
   },
   {
     id: 'ru:kpp',
     title: 'КПП',
-    generate: (ctx) => {
-      const rng = ctx.rng;
-      const region = String(rng.int(1, 92)).padStart(2, '0');
-      const code = rng.pick(['01', '02', '05', '43', '44', '45']);
-      const serial = String(rng.int(1, 999)).padStart(3, '0');
-      return fit(`${region}${code}${serial}`)(ctx);
-    },
+    generate: (ctx) => fit(requirePersona(ctx).kpp)(ctx),
   },
   {
     id: 'ru:bik',
     title: 'БИК',
-    generate: (ctx) => fit(`04${ctx.rng.string(7, '0123456789')}`)(ctx),
+    generate: (ctx) => fit(requirePersona(ctx).bik)(ctx),
   },
   {
     id: 'ru:passport',
     title: 'Паспорт',
+    generate: (ctx) => fit(requirePersona(ctx).passport)(ctx),
+  },
+  // ---- Personal details ----
+  {
+    id: 'ru:title',
+    title: 'Обращение',
+    generate: (ctx) => fit(requirePersona(ctx).title)(ctx),
+  },
+  {
+    id: 'ru:middleInitial',
+    title: 'Инициал отчества',
+    generate: (ctx) => fit(requirePersona(ctx).middleInitial)(ctx),
+  },
+  {
+    id: 'ru:gender',
+    title: 'Пол',
+    generate: (ctx) => (requirePersona(ctx).gender === 'male' ? 'Мужской' : 'Женский'),
+  },
+  {
+    id: 'ru:age',
+    title: 'Возраст',
+    generate: (ctx) => String(requirePersona(ctx).age(ctx.now)),
+  },
+  {
+    id: 'ru:birthDay',
+    title: 'День рождения',
+    generate: (ctx) => String(requirePersona(ctx).birthDay).padStart(2, '0'),
+  },
+  {
+    id: 'ru:birthMonth',
+    title: 'Месяц рождения',
+    generate: (ctx) => String(requirePersona(ctx).birthMonth).padStart(2, '0'),
+  },
+  {
+    id: 'ru:birthYear',
+    title: 'Год рождения',
+    generate: (ctx) => String(requirePersona(ctx).birthYear),
+  },
+  {
+    id: 'ru:jobTitle',
+    title: 'Должность',
+    generate: (ctx) => fit(requirePersona(ctx).jobTitle)(ctx),
+  },
+  {
+    id: 'ru:income',
+    title: 'Доход',
+    generate: (ctx) => String(requirePersona(ctx).income),
+  },
+  // ---- Address parts ----
+  {
+    id: 'ru:addressLine1',
+    title: 'Адрес, строка 1',
+    generate: (ctx) => fit(requirePersona(ctx).addressLine1)(ctx),
+  },
+  {
+    id: 'ru:addressLine2',
+    title: 'Адрес, строка 2',
+    generate: (ctx) => fit(requirePersona(ctx).addressLine2)(ctx),
+  },
+  {
+    id: 'ru:addressLine3',
+    title: 'Адрес, строка 3',
+    generate: (ctx) => fit(requirePersona(ctx).addressLine3)(ctx),
+  },
+  {
+    id: 'ru:addressLevel1',
+    title: 'Регион',
+    generate: (ctx) => fit(requirePersona(ctx).region)(ctx),
+  },
+  {
+    id: 'ru:addressLevel3',
+    title: 'Район',
+    generate: (ctx) => fit(requirePersona(ctx).district)(ctx),
+  },
+  {
+    id: 'ru:country',
+    title: 'Код страны',
+    generate: (ctx) => fit(requirePersona(ctx).country)(ctx),
+  },
+  {
+    id: 'ru:countryName',
+    title: 'Страна',
+    generate: (ctx) => fit(requirePersona(ctx).countryName)(ctx),
+  },
+  // ---- Phone parts ----
+  {
+    id: 'ru:telCountryCode',
+    title: 'Код страны телефона',
+    generate: (ctx) => fit(requirePersona(ctx).phone.countryCode)(ctx),
+  },
+  {
+    id: 'ru:telNational',
+    title: 'Национальный номер',
+    generate: (ctx) => fit(requirePersona(ctx).phone.national)(ctx),
+  },
+  {
+    id: 'ru:telAreaCode',
+    title: 'Код города/оператора',
+    generate: (ctx) => fit(requirePersona(ctx).phone.areaCode)(ctx),
+  },
+  {
+    id: 'ru:telLocal',
+    title: 'Локальный номер',
+    generate: (ctx) => fit(requirePersona(ctx).phone.local)(ctx),
+  },
+  {
+    id: 'ru:telLocalPrefix',
+    title: 'Префикс номера',
+    generate: (ctx) => fit(requirePersona(ctx).phone.localPrefix)(ctx),
+  },
+  {
+    id: 'ru:telLocalSuffix',
+    title: 'Суффикс номера',
+    generate: (ctx) => fit(requirePersona(ctx).phone.localSuffix)(ctx),
+  },
+  // ---- Payment card ----
+  {
+    id: 'ru:ccType',
+    title: 'Тип карты',
+    generate: (ctx) => requirePersona(ctx).card.brand === 'Visa' ? 'Visa' : 'MasterCard',
+  },
+  {
+    id: 'ru:ccName',
+    title: 'Имя на карте',
+    generate: (ctx) => fit(requirePersona(ctx).ccName)(ctx),
+  },
+  {
+    id: 'ru:ccGivenName',
+    title: 'Имя на карте (имя)',
+    generate: (ctx) => fit(requirePersona(ctx).ccGivenName)(ctx),
+  },
+  {
+    id: 'ru:ccAdditionalName',
+    title: 'Имя на карте (отчество)',
+    generate: (ctx) => fit(requirePersona(ctx).ccAdditionalName)(ctx),
+  },
+  {
+    id: 'ru:ccFamilyName',
+    title: 'Имя на карте (фамилия)',
+    generate: (ctx) => fit(requirePersona(ctx).ccFamilyName)(ctx),
+  },
+  {
+    id: 'ru:ccNumber',
+    title: 'Номер карты',
+    generate: (ctx) => fit(formatCardNumber(requirePersona(ctx).card.number, ctx.field))(ctx),
+  },
+  {
+    id: 'ru:ccExp',
+    title: 'Срок действия карты',
+    generate: (ctx) => fit(requirePersona(ctx).card.exp)(ctx),
+  },
+  {
+    id: 'ru:ccExpMonth',
+    title: 'Месяц окончания карты',
+    generate: (ctx) => requirePersona(ctx).card.expMonthText,
+  },
+  {
+    id: 'ru:ccExpYear',
+    title: 'Год окончания карты',
+    generate: (ctx) => fit(requirePersona(ctx).card.expYearText)(ctx),
+  },
+  {
+    id: 'ru:ccCsc',
+    title: 'CVC/CVV',
+    generate: (ctx) => fit(requirePersona(ctx).card.cvc)(ctx),
+  },
+  {
+    id: 'ru:ccIssuer',
+    title: 'Банк-эмитент',
+    generate: (ctx) => fit(requirePersona(ctx).card.issuer)(ctx),
+  },
+  {
+    id: 'ru:ccSupportPhone',
+    title: 'Телефон поддержки карты',
+    generate: (ctx) => fit(requirePersona(ctx).card.supportPhone)(ctx),
+  },
+  // ---- Vehicle ----
+  {
+    id: 'ru:carMake',
+    title: 'Марка автомобиля',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.make)(ctx),
+  },
+  {
+    id: 'ru:carModel',
+    title: 'Модель автомобиля',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.model)(ctx),
+  },
+  {
+    id: 'ru:carYear',
+    title: 'Год выпуска',
+    generate: (ctx) => String(requirePersona(ctx).vehicle.year),
+  },
+  {
+    id: 'ru:vin',
+    title: 'VIN',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.vin)(ctx),
+  },
+  {
+    id: 'ru:licensePlate',
+    title: 'Госномер',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.licensePlate)(ctx),
+  },
+  {
+    id: 'ru:engineNumber',
+    title: 'Номер двигателя',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.engineNumber)(ctx),
+  },
+  {
+    id: 'ru:vehicleRegistration',
+    title: 'СТС',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.registration)(ctx),
+  },
+  {
+    id: 'ru:vehicleTitle',
+    title: 'ПТС',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.title)(ctx),
+  },
+  {
+    id: 'ru:insurancePolicy',
+    title: 'Полис ОСАГО',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.insurancePolicy)(ctx),
+  },
+  {
+    id: 'ru:insuranceCompany',
+    title: 'Страховая компания',
+    generate: (ctx) => fit(requirePersona(ctx).vehicle.insuranceCompany)(ctx),
+  },
+  {
+    id: 'ru:insuranceValidUntil',
+    title: 'Полис действует до',
     generate: (ctx) => {
-      const rng = ctx.rng;
-      const series = `${String(rng.int(10, 99))} ${String(rng.int(1, 20)).padStart(2, '0')}`;
-      const number = String(rng.int(100000, 999999));
-      return fit(`${series} ${number}`)(ctx);
+      const date = addMonths(ctx.now, ctx.rng.int(6, 12));
+      return fitMaxLength(formatDate(date.day, date.month, date.year, ctx.field, 'ru-RU'), ctx.field);
     },
+  },
+  {
+    id: 'ru:nextMaintenanceDate',
+    title: 'Дата следующего ТО',
+    generate: (ctx) => {
+      const date = addMonths(ctx.now, ctx.rng.int(3, 12));
+      return fitMaxLength(formatDate(date.day, date.month, date.year, ctx.field, 'ru-RU'), ctx.field);
+    },
+  },
+  // ---- Identifiers and bank details ----
+  {
+    id: 'ru:driverLicense',
+    title: 'Водительское удостоверение',
+    generate: (ctx) => fit(requirePersona(ctx).driverLicense)(ctx),
+  },
+  {
+    id: 'ru:iban',
+    title: 'IBAN',
+    generate: (ctx) => fit(requirePersona(ctx).iban)(ctx),
+  },
+  {
+    id: 'ru:swift',
+    title: 'SWIFT/BIC',
+    generate: (ctx) => fit(requirePersona(ctx).swift)(ctx),
+  },
+  {
+    id: 'ru:bankAccount',
+    title: 'Расчётный счёт',
+    generate: (ctx) => fit(requirePersona(ctx).bankAccount)(ctx),
+  },
+  {
+    id: 'ru:nationalInsurance',
+    title: 'National Insurance (UK)',
+    generate: (ctx) => fit(requirePersona(ctx).nationalInsurance)(ctx),
   },
   {
     id: 'common:url',
     title: 'Сайт',
     generate: (ctx) => {
-      const rng = ctx.rng;
-      const word = rng.pick(PASSWORD_WORDS).toLowerCase();
-      return fit(`https://${word}-${rng.int(10, 99)}.example.com/`)(ctx);
+      const persona = requirePersona(ctx);
+      return fit(`https://${persona.websiteWord}-${ctx.rng.int(10, 99)}.example.com/`)(ctx);
     },
   },
   {
@@ -335,15 +458,8 @@ export const RU_GENERATORS: readonly ValueGenerator[] = [
     id: 'common:text',
     title: 'Текст',
     generate: (ctx) => {
-      const rng = ctx.rng;
-      const phrases = [
-        'Тестовое значение для проверки формы',
-        'Проверка ввода произвольного текста',
-        'Комментарий к заявке: всё работает как ожидается',
-        'Пожалуйста, свяжитесь со мной после обеда',
-        'Автотест: заполнено расширением FillForge',
-      ];
-      return fit(rng.pick(phrases))(ctx);
+      const phrases = ctx.persona?.locale === 'en-US' ? TEXT_PHRASES_EN : TEXT_PHRASES_RU;
+      return fit(ctx.rng.pick(phrases))(ctx);
     },
   },
   {
@@ -351,11 +467,17 @@ export const RU_GENERATORS: readonly ValueGenerator[] = [
     title: 'Многострочный текст',
     generate: (ctx) => {
       const rng = ctx.rng;
-      const value = [
-        'Добрый день!',
-        `Пишу по поводу заявки №${rng.int(1000, 9999)}.`,
-        'Все поля заполнены тестовыми данными, прошу проверить обработку.',
-      ].join('\n');
+      const value = ctx.persona?.locale === 'en-US'
+        ? [
+            'Hello!',
+            `I am writing about request #${rng.int(1000, 9999)}.`,
+            'All fields are filled with test data; please check how the form handles it.',
+          ].join('\n')
+        : [
+            'Добрый день!',
+            `Пишу по поводу заявки №${rng.int(1000, 9999)}.`,
+            'Все поля заполнены тестовыми данными, прошу проверить обработку.',
+          ].join('\n');
       return fit(value)(ctx);
     },
   },
@@ -364,9 +486,56 @@ export const RU_GENERATORS: readonly ValueGenerator[] = [
     title: 'Пароль (латиница)',
     generate: (ctx) => {
       const rng = ctx.rng;
-      return rng.shuffle((rng.pick(PASSWORD_WORDS) + rng.string(6, ALPHABET_ALNUM)).split('')).join('') + rng.int(10, 99);
+      return (rng.pick(PASSWORD_WORDS) + rng.string(6, ALPHABET_ALNUM)).split('').reverse().join('') + rng.int(10, 99);
     },
   },
 ];
 
-export { ALPHABET_LOWER_DIGITS };
+/** Password generator shared by the valid profiles. */
+export function generatePassword(rng: Rng, fieldMaxLength: number | null): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%^&*-_=+';
+  const all = upper + lower + digits + symbols;
+  const length = fieldMaxLength !== null && fieldMaxLength > 0 ? Math.min(16, fieldMaxLength) : 16;
+  const chars: string[] = [];
+  if (length >= 4) {
+    chars.push(rng.pick([...upper]), rng.pick([...lower]), rng.pick([...digits]), rng.pick([...symbols]));
+  }
+  while (chars.length < length) chars.push(rng.pick([...all]));
+  // Ensure the first character is a letter so password managers and validators are happy.
+  if (length >= 1 && !/^[A-Za-z]$/.test(chars[0] ?? '')) {
+    const letterIndex = chars.findIndex((c) => /^[A-Za-z]$/.test(c));
+    if (letterIndex > 0) {
+      const first = chars[0];
+      const letter = chars[letterIndex];
+      if (first !== undefined && letter !== undefined) {
+        chars[0] = letter;
+        chars[letterIndex] = first;
+      }
+    } else if (letterIndex === -1) {
+      chars[0] = rng.pick([...lower]);
+    }
+  }
+  return rng.shuffle(chars).join('');
+}
+
+// Kept for tests and external callers that need independent sample data.
+export function pickPerson(rng: Rng, gender: Gender): Person {
+  return {
+    gender,
+    firstName: rng.pick(gender === 'male' ? MALE_FIRST_NAMES : FEMALE_FIRST_NAMES),
+    lastName: rng.bool(0.1)
+      ? rng.pick(LAST_NAMES_NEUTRAL)
+      : (() => {
+          const male = rng.pick(LAST_NAMES_MALE);
+          return gender === 'male' ? male : `${male}а`;
+        })(),
+    middleName: deriveMiddleName(rng.pick(MIDDLE_NAME_BASES), gender),
+  };
+}
+
+export { ALPHABET_LOWER_DIGITS, EMAIL_DOMAINS };
+export type { CarModel };
+export { CAR_MODELS_RU, PLATE_LETTERS_RU, INSURANCE_COMPANIES_RU, VIN_CHARS, vinCheckDigit, completeInn, completeOgrn, completeSnils, pickCity };

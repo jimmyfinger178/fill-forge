@@ -104,7 +104,7 @@ describe('popup: confirmed domain', () => {
 
     expect(root.querySelector('[data-testid="confirm-card"]')).toBeNull();
     const select = root.querySelector('[data-testid="profile-select"]') as HTMLSelectElement;
-    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Валидный пользователь RU', 'Edge-cases']);
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Валидный пользователь RU', 'Валидный пользователь EN', 'Edge-cases']);
     select.value = 'edge-cases';
     select.dispatchEvent(new Event('change'));
     await flush();

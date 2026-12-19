@@ -250,7 +250,7 @@ const RULES: readonly TypeRule[] = [
     type: 'ccSupportPhone',
     priority: 98,
     tokens: ['cccstsvc', 'ccsupportphone', 'cardsupportphone', 'cardservicephone', 'cccstsvcphone'],
-    tokenPatterns: [/card[_\- ]+customer[_\- ]+service/, /card[_\- ]+support[_\- ]+phone/, /cccstsvc/, /телефон[_ ]+банка/, /горяч.*лини/],
+    tokenPatterns: [/card[_\- ]+customer[_\- ]+service/, /card[_\- ]+support[_\- ]+phone/, /cc[_\- ]?support/, /cccstsvc/, /телефон[_ ]+банка/, /горяч.*лини/],
     allTokenSets: [['card', 'customer', 'service', 'phone'], ['card', 'support', 'phone']],
   },
   // ---- Phone number parts (autocomplete tel-*) above the generic phone rule ----

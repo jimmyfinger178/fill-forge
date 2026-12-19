@@ -3,7 +3,8 @@
 import type { DataType, FieldDescriptor } from '../../shared/fields';
 import { generateValue, type CoreCatalog, type Profile } from '../catalog';
 import { classifyField } from '../classify/classify';
-import { fieldRng, type Rng } from '../rng';
+import { getPersona, isPersonaProfile, type Persona } from '../persona';
+import { fieldRng } from '../rng';
 
 export interface PlannedField {
   descriptor: FieldDescriptor;
@@ -13,6 +14,8 @@ export interface PlannedField {
   generated: string | null;
   /** For checkbox fields: whether to check it. */
   checked: boolean | null;
+  /** Reason code for recognized fields that the chosen profile cannot fill (e.g. SSN in RU). */
+  skipReason?: 'profile_missing';
 }
 
 export interface FillPlan {
@@ -27,16 +30,13 @@ export function buildFieldKey(index: number, descriptor: FieldDescriptor): strin
   return `${index}:${clean}`;
 }
 
-function chooseGender(rng: Rng): 'male' | 'female' {
-  return rng.bool(0.5) ? 'male' : 'female';
-}
-
 export function planField(
   catalog: CoreCatalog,
   profile: Profile,
   seed: string,
   _index: number,
   descriptor: FieldDescriptor,
+  options: { persona?: Persona | null; now?: number } = {},
 ): PlannedField {
   const dataType = classifyField(descriptor);
   if (dataType === null) {
@@ -45,15 +45,25 @@ export function planField(
   if (dataType === 'consent') {
     return { descriptor, dataType, generated: null, checked: profile.tickConsent ? true : null };
   }
+  // A recognized type without a generator in this profile is skipped honestly.
+  if (!profile.generators[dataType]) {
+    return { descriptor, dataType, generated: null, checked: null, skipReason: 'profile_missing' };
+  }
   const rng = fieldRng(seed, profile.id, descriptor.key);
-  const gender = chooseGender(fieldRng(seed, profile.id, `${descriptor.key}:gender`));
+  const persona = options.persona !== undefined
+    ? options.persona
+    : isPersonaProfile(profile.id)
+      ? getPersona(profile.id, seed, options.now)
+      : null;
   const value = generateValue(catalog, {
     profileId: profile.id,
     seed,
     type: dataType,
-    gender,
+    gender: persona?.gender ?? (rng.bool(0.5) ? 'male' : 'female'),
     field: descriptor,
     rng,
+    persona,
+    ...(options.now !== undefined ? { now: options.now } : {}),
   });
   return { descriptor, dataType, generated: value, checked: null };
 }
@@ -63,11 +73,14 @@ export function buildPlan(
   profileId: string,
   seed: string,
   descriptors: readonly FieldDescriptor[],
+  options: { now?: number } = {},
 ): FillPlan {
   const profile = catalog.profiles.get(profileId);
   if (!profile) throw new Error(`Unknown profile "${profileId}"`);
+  const now = options.now ?? Date.now();
+  const persona = isPersonaProfile(profile.id) ? getPersona(profile.id, seed, now) : null;
   const planFieldByIndex = (descriptor: FieldDescriptor, index: number): PlannedField =>
-    planField(catalog, profile, seed, index, descriptor);
+    planField(catalog, profile, seed, index, descriptor, { persona, now });
   const fields = descriptors.map((descriptor, index) => {
     const withKey: FieldDescriptor = descriptor.key ? descriptor : { ...descriptor, key: buildFieldKey(index, descriptor) };
     return planFieldByIndex(withKey, index);
@@ -75,7 +88,7 @@ export function buildPlan(
 
   // "Повторите пароль" must match the password field: a form with two different
   // generated passwords would always fail its own validation. Repeat fields copy the
-  // value of the first password field in the same plan (both profiles included).
+  // value of the first password field in the same plan (both valid profiles included).
   let firstPassword: string | null = null;
   for (const planned of fields) {
     if (planned.dataType !== 'password' || planned.generated === null) continue;

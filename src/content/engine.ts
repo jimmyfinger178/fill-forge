@@ -112,7 +112,9 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
     // 2. Planning for the whole set. Plan keys follow the candidate order.
     let plan;
     try {
-      plan = buildPlan(request.catalog, request.profileId, request.seed, discovery.candidates.map((c) => c.descriptor));
+      plan = buildPlan(request.catalog, request.profileId, request.seed, discovery.candidates.map((c) => c.descriptor), {
+        now: startedAt,
+      });
     } catch {
       plan = null;
     }
@@ -146,6 +148,10 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
         const strategy = findStrategy(request.strategies, candidate, dataType);
         if (!strategy) {
           fields.push(fieldReport(candidate, dataType, skipped('unsupported_control')));
+          continue;
+        }
+        if (planned?.skipReason === 'profile_missing') {
+          fields.push(fieldReport(candidate, dataType, skipped('profile_missing')));
           continue;
         }
         if (now() >= deadlineAt) {
