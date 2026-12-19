@@ -276,7 +276,9 @@ describe('plan determinism and field independence', () => {
     const plan = buildPlan(catalog, 'ru-valid', 'abc', withRepeat);
     const password = plan.fields[1]?.generated;
     expect(password).not.toBeNull();
+    // A repeat field with a different autocomplete/maxlength still copies the exact password.
     expect(plan.fields[2]?.generated).toBe(password);
+    expect(typeof password === 'string' && password.length).toBeLessThanOrEqual(16);
     // A second, differently named password field does not get forced to the first value.
     const twoPasswords = [
       emptyDescriptor({ key: '1:password', name: 'password', inputType: 'password', label: 'Пароль' }),

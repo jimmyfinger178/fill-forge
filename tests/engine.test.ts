@@ -47,8 +47,8 @@ const REGISTRATION_FORM = `
   <form id="reg" novalidate>
     <label>Имя <input name="first_name" type="text" autocomplete="given-name" /></label>
     <label>Email <input name="email" type="email" /></label>
-    <label>Пароль <input name="password" type="password" autocomplete="new-password" /></label>
-    <label>Повторите пароль <input name="password_repeat" type="password" autocomplete="new-password" /></label>
+    <label>Пароль <input name="password" type="password" autocomplete="new-password" maxlength="16" /></label>
+    <label>Повторите пароль <input name="password_repeat" type="password" autocomplete="repeat-password" maxlength="16" /></label>
     <label>Телефон <input name="phone" type="tel" /></label>
     <label>Дата рождения <input name="birth_date" type="text" /></label>
     <label>Инн <input name="inn" type="text" /></label>
@@ -207,6 +207,8 @@ describe('content engine: guards and honest skips', () => {
         <label>Файл <input name="avatar" type="file" /></label>
         <label>Цвет <input name="color" type="color" /></label>
         <label>Диапазон <input name="volume" type="range" /></label>
+        <label>Месяц <input name="billing_month" type="month" /></label>
+        <label>Дата и время <input name="meeting_at" type="datetime-local" /></label>
         <fieldset disabled><legend>Отключённая группа</legend><label>Логин <input name="login" /></label></fieldset>
         <label>Неизвестное <input name="foo_bar_baz" /></label>
       </form>
@@ -220,6 +222,9 @@ describe('content engine: guards and honest skips', () => {
     expect(reasons).toContain('Файл=skipped:file_input');
     expect(reasons.some((r) => r.startsWith('Цвет=skipped:unsupported_control'))).toBe(true);
     expect(reasons.some((r) => r.startsWith('Диапазон=skipped:unsupported_control'))).toBe(true);
+    // month/datetime-local would reject the generated YYYY-MM-DD date, so they are skipped honestly.
+    expect(reasons.some((r) => r.startsWith('Месяц=skipped:unsupported_control'))).toBe(true);
+    expect(reasons.some((r) => r.startsWith('Дата и время=skipped:unsupported_control'))).toBe(true);
     expect(reasons).toContain('Логин=skipped:disabled');
     expect(reasons).toContain('Неизвестное=skipped:unclassified');
     expect(report.counts.filled).toBe(0);

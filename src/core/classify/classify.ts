@@ -241,7 +241,7 @@ const RULES: readonly TypeRule[] = [
   {
     type: 'date',
     priority: 60,
-    extra: (f) => f.inputType === 'date' || f.inputType === 'datetime-local' || f.inputType === 'month',
+    extra: (f) => f.inputType === 'date',
   },
 ];
 
@@ -294,7 +294,7 @@ export function classifyField(field: FieldDescriptor): DataType | null {
   if (inputType === 'email') return 'email';
   if (inputType === 'tel') return 'phone';
   if (inputType === 'url') return 'url';
-  if (inputType === 'date' || inputType === 'datetime-local' || inputType === 'month') return 'date';
+  if (inputType === 'date') return 'date';
   if (inputType === 'number') return 'number';
 
   let best: TypeRule | null = null;

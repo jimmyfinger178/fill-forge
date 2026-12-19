@@ -23,7 +23,9 @@ export interface DiscoveryResult {
 
 const MAX_LABEL_LENGTH = 80;
 const NON_FIELD_INPUT_TYPES = new Set(['submit', 'image', 'reset', 'button']);
-const UNSUPPORTED_INPUT_TYPES = new Set(['file', 'radio', 'range', 'color', 'time', 'week']);
+// 'month' and 'datetime-local' are not supported either: the generator produces a full
+// date (YYYY-MM-DD) which the browser would reject for those input types.
+const UNSUPPORTED_INPUT_TYPES = new Set(['file', 'radio', 'range', 'color', 'time', 'week', 'month', 'datetime-local']);
 
 function cleanText(raw: string | null | undefined): string {
   if (!raw) return '';
