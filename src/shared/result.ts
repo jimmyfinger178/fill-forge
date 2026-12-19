@@ -57,6 +57,7 @@ export type UserErrorCode =
   | 'storage_write_failed'
   | 'invalid_profile'
   | 'invalid_seed'
+  | 'domain_not_confirmed'
   | 'unknown';
 
 export interface FieldReport {

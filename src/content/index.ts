@@ -1,7 +1,233 @@
-// Content script entry point. Injected on demand into the active tab (activeTab grant).
-// Placeholder: the real engine is implemented in the next stage.
-(() => {
-  const marker = 'fillforge-content-ready';
-  if (document.documentElement.dataset[marker] === '1') return;
-  document.documentElement.dataset[marker] = '1';
-})();
+// Content script runtime: injected on demand into the active tab (activeTab grant).
+// Connects the message protocol with the fill engine and the on-page overlays.
+// Singleton: repeated injections reuse the first instance.
+// Settings are read/written directly through chrome.storage.local (available to content scripts).
+import { createCatalog } from '../core/catalog';
+import { createStrategyRegistry } from './strategies/index';
+import { fillPage, DEFAULT_ENGINE_TIMEOUTS } from './engine';
+import { mountConfirmOverlay } from './overlay';
+import { USER_ERROR_TEXT } from '../shared/reasons.ru';
+import { isContentRequest, type ContentRequest, type ContentResponse, type RuntimeNotification } from '../shared/protocol';
+import type { FillReport } from '../shared/result';
+import {
+  confirmDomain,
+  isDomainConfirmed,
+  loadSettings,
+  normalizeHostname,
+  saveSettings,
+  StorageError,
+  type KeyValueArea,
+  type Settings,
+} from '../platform/storage';
+import type { CoreCatalog } from '../core/catalog';
+
+export const CONTENT_VERSION = '0.1.0';
+
+interface ContentGlobal {
+  fillForgeContentReady?: boolean;
+}
+const globalScope = globalThis as unknown as ContentGlobal;
+
+if (!globalScope.fillForgeContentReady) {
+  globalScope.fillForgeContentReady = true;
+  install();
+}
+
+function currentHostname(): string {
+  try {
+    return normalizeHostname(window.location.hostname || 'file');
+  } catch {
+    return 'file';
+  }
+}
+
+function storageArea(): KeyValueArea | null {
+  try {
+    const storage = chrome.storage;
+    if (storage && storage.local) return storage.local as unknown as KeyValueArea;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function sendNotification(notification: RuntimeNotification): void {
+  try {
+    const runtime = chrome.runtime;
+    if (!runtime || typeof runtime.sendMessage !== 'function') return;
+    // Nobody may listen (service worker asleep, tests): swallow rejections, never surface to the page.
+    const result: unknown = runtime.sendMessage(notification);
+    if (result && typeof (result as Promise<unknown>).catch === 'function') {
+      (result as Promise<unknown>).catch(() => undefined);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function storageErrorMessage(error: unknown): string {
+  if (error instanceof StorageError) {
+    return error.kind === 'read' ? USER_ERROR_TEXT.storage_read_failed : USER_ERROR_TEXT.storage_write_failed;
+  }
+  return USER_ERROR_TEXT.unknown;
+}
+
+let filling = false;
+
+type FillRequest = Extract<ContentRequest, { type: 'ff:fill' }>;
+
+async function loadSettingsSafe(catalog: CoreCatalog): Promise<{ ok: true; settings: Settings } | { ok: false; response: ContentResponse }> {
+  const area = storageArea();
+  if (!area) {
+    return { ok: false, response: { ok: false, kind: 'error', code: 'storage_read_failed', message: USER_ERROR_TEXT.storage_read_failed } };
+  }
+  try {
+    const settings = await loadSettings(area, (id) => catalog.profiles.has(id));
+    return { ok: true, settings };
+  } catch (error) {
+    return {
+      ok: false,
+      response: { ok: false, kind: 'error', code: 'storage_read_failed', message: storageErrorMessage(error) },
+    };
+  }
+}
+
+async function handleFill(request: FillRequest): Promise<ContentResponse> {
+  const catalog = createCatalog();
+  const hostname = currentHostname();
+
+  if (!catalog.profiles.has(request.profileId)) {
+    return { ok: false, kind: 'error', code: 'invalid_profile', message: USER_ERROR_TEXT.invalid_profile };
+  }
+
+  if (filling) {
+    return { ok: true, kind: 'pending', message: 'Заполнение уже выполняется. Дождитесь отчёта.' };
+  }
+
+  const loaded = await loadSettingsSafe(catalog);
+  if (!loaded.ok) return loaded.response;
+  const settings = loaded.settings;
+  const confirmed = isDomainConfirmed(settings, hostname);
+
+  if (confirmed) {
+    return runFill(catalog, hostname, request.profileId, request.seed);
+  }
+
+  if (request.origin === 'popup') {
+    // The popup confirms the domain before sending the request; reaching this point means
+    // the confirmation is missing (stale popup) and the user must confirm explicitly.
+    return { ok: false, kind: 'error', code: 'domain_not_confirmed', message: USER_ERROR_TEXT.domain_not_confirmed };
+  }
+
+  // Context-menu flow without confirmation: show the on-page overlay and wait for an explicit click.
+  showConfirmOverlay(catalog, hostname, request.profileId, request.seed, settings);
+  return { ok: true, kind: 'pending', message: 'Подтвердите домен в окне на странице.' };
+}
+
+function showConfirmOverlay(catalog: CoreCatalog, hostname: string, profileId: string, seed: string, settings: Settings): void {
+  mountConfirmOverlay(document, {
+    hostname,
+    onConfirm: () => {
+      void (async () => {
+        const area = storageArea();
+        if (area) {
+          try {
+            const next = confirmDomain(settings, hostname);
+            await saveSettings(area, next);
+          } catch {
+            // If the confirmation cannot be persisted, forget the click: the next run must stay safe.
+            return;
+          }
+        }
+        sendNotification({ type: 'ff:confirmed', hostname });
+        await runFill(catalog, hostname, profileId, seed);
+      })();
+    },
+    onCancel: () => {
+      // Nothing to clean up: the overlay removes itself.
+    },
+  });
+}
+
+async function runFill(catalog: CoreCatalog, hostname: string, profileId: string, seed: string): Promise<ContentResponse> {
+  filling = true;
+  try {
+    const strategies = createStrategyRegistry();
+    const report: FillReport = await fillPage({
+      doc: document,
+      hostname,
+      catalog,
+      strategies,
+      profileId,
+      seed,
+      isDomainConfirmed: (host) => host === hostname,
+      timeouts: DEFAULT_ENGINE_TIMEOUTS,
+    });
+    sendNotification({ type: 'ff:report', report });
+    return { ok: true, kind: 'fill', report };
+  } catch (error) {
+    return {
+      ok: false,
+      kind: 'error',
+      code: 'unknown',
+      message: error instanceof Error && error.message ? `Ошибка заполнения: ${error.message}` : USER_ERROR_TEXT.unknown,
+    };
+  } finally {
+    filling = false;
+  }
+}
+
+export function handleRequest(request: ContentRequest): ContentResponse | Promise<ContentResponse> {
+  if (request.type === 'ff:ping') {
+    return { ok: true, kind: 'pong', hostname: currentHostname(), version: CONTENT_VERSION };
+  }
+  if (request.type === 'ff:fill') {
+    return handleFill(request).catch((error: unknown) => ({
+      ok: false as const,
+      kind: 'error' as const,
+      code: 'unknown' as const,
+      message: error instanceof Error && error.message ? error.message : USER_ERROR_TEXT.unknown,
+    }));
+  }
+  return { ok: false, kind: 'error', code: 'unknown', message: USER_ERROR_TEXT.unknown };
+}
+
+function install(): void {
+  try {
+    chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+      try {
+        if (!isContentRequest(message)) return undefined;
+        const result = handleRequest(message);
+        if (result instanceof Promise) {
+          result
+            .then((response) => {
+              try {
+                sendResponse(response);
+              } catch {
+                // Channel closed.
+              }
+            })
+            .catch(() => {
+              try {
+                sendResponse({ ok: false, kind: 'error', code: 'unknown', message: USER_ERROR_TEXT.unknown } satisfies ContentResponse);
+              } catch {
+                // Channel closed.
+              }
+            });
+          return true;
+        }
+        sendResponse(result);
+        return undefined;
+      } catch (error) {
+        try {
+          sendResponse({ ok: false, kind: 'error', code: 'unknown', message: error instanceof Error ? error.message : USER_ERROR_TEXT.unknown } satisfies ContentResponse);
+        } catch {
+          // Channel closed.
+        }
+        return undefined;
+      }
+    });
+  } catch {
+    // Never throw out of the content script.
+  }
+}

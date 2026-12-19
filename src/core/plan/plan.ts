@@ -10,7 +10,7 @@ export interface PlannedField {
   /** Null when the field is not recognized; it will be reported as skipped. */
   dataType: DataType | null;
   /** Deterministic value; null for skipped or non-text controls. */
-  value: string | null;
+  generated: string | null;
   /** For checkbox fields: whether to check it. */
   checked: boolean | null;
 }
@@ -40,10 +40,10 @@ export function planField(
 ): PlannedField {
   const dataType = classifyField(descriptor);
   if (dataType === null) {
-    return { descriptor, dataType: null, value: null, checked: null };
+    return { descriptor, dataType: null, generated: null, checked: null };
   }
   if (dataType === 'consent') {
-    return { descriptor, dataType, value: null, checked: profile.tickConsent ? true : null };
+    return { descriptor, dataType, generated: null, checked: profile.tickConsent ? true : null };
   }
   const rng = fieldRng(seed, profile.id, descriptor.key);
   const gender = chooseGender(fieldRng(seed, profile.id, `${descriptor.key}:gender`));
@@ -55,7 +55,7 @@ export function planField(
     field: descriptor,
     rng,
   });
-  return { descriptor, dataType, value, checked: null };
+  return { descriptor, dataType, generated: value, checked: null };
 }
 
 export function buildPlan(

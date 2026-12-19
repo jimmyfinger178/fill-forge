@@ -251,26 +251,26 @@ describe('plan determinism and field independence', () => {
     const a = buildPlan(catalog, 'ru-valid', 'abc', descriptors);
     const b = buildPlan(catalog, 'ru-valid', 'abc', descriptors);
     expect(a).toEqual(b);
-    expect(a.fields.map((f) => f.value)).toEqual(b.fields.map((f) => f.value));
+    expect(a.fields.map((f) => f.generated)).toEqual(b.fields.map((f) => f.generated));
   });
 
   it('different seed => different values', () => {
     const a = buildPlan(catalog, 'ru-valid', 'abc', descriptors);
     const b = buildPlan(catalog, 'ru-valid', 'xyz', descriptors);
-    expect(a.fields[0]?.value).not.toBe(b.fields[0]?.value);
+    expect(a.fields[0]?.generated).not.toBe(b.fields[0]?.generated);
   });
 
   it('adding a field before others does not shift their values', () => {
     const a = buildPlan(catalog, 'ru-valid', 'abc', descriptors);
     const extended = [emptyDescriptor({ key: 'new:field', name: 'city' }), ...descriptors];
     const b = buildPlan(catalog, 'ru-valid', 'abc', extended);
-    expect(b.fields.slice(1).map((f) => f.value)).toEqual(a.fields.map((f) => f.value));
+    expect(b.fields.slice(1).map((f) => f.generated)).toEqual(a.fields.map((f) => f.generated));
   });
 
   it('unknown fields are marked unclassified, checkboxes are ticked', () => {
     const plan = buildPlan(catalog, 'ru-valid', 'abc', descriptors);
-    expect(plan.fields[2]).toMatchObject({ dataType: null, value: null });
-    expect(plan.fields[3]).toMatchObject({ dataType: 'consent', value: null, checked: true });
+    expect(plan.fields[2]).toMatchObject({ dataType: null, generated: null });
+    expect(plan.fields[3]).toMatchObject({ dataType: 'consent', generated: null, checked: true });
     expect(plan.fields[0]?.dataType).toBe('email');
   });
 
