@@ -1,0 +1,303 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createPopupController } from '../src/popup/controller';
+import { installChromeMock, removeChromeMock } from './helpers/chrome';
+import type { FillReport } from '../src/shared/result';
+
+function report(overrides: Partial<FillReport> = {}): FillReport {
+  return {
+    version: 1,
+    hostname: 'example.test',
+    profileId: 'ru-valid',
+    profileTitle: 'Валидный пользователь RU',
+    seed: 'test-seed',
+    startedAt: 1700000000000,
+    durationMs: 42,
+    counts: { filled: 2, skipped: 1, unknown: 0 },
+    fields: [
+      { fieldKey: '0:email', label: 'Email', dataType: 'email', status: 'filled', reason: 'ok', frame: 'top' },
+      { fieldKey: '1:phone', label: 'Телефон', dataType: 'phone', status: 'filled', reason: 'ok', frame: 'top' },
+      { fieldKey: '2:avatar', label: 'Фото', dataType: null, status: 'skipped', reason: 'file_input', frame: 'top' },
+    ],
+    indicatorShown: true,
+    ...overrides,
+  };
+}
+
+function mountRoot(): HTMLElement {
+  document.body.innerHTML = '<main id="app"></main>';
+  return document.getElementById('app') as HTMLElement;
+}
+
+function buttonByTestId(root: HTMLElement, testId: string): HTMLButtonElement | null {
+  return root.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement | null;
+}
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+}
+
+afterEach(() => {
+  removeChromeMock();
+  document.body.innerHTML = '';
+});
+
+describe('popup: unconfirmed domain', () => {
+  it('shows a confirmation card first and does not inject anything before explicit confirmation', async () => {
+    const mock = installChromeMock({
+      tabs: [{ id: 7, url: 'https://example.test/register' }],
+      onSendMessage: (_tabId, message) => {
+        const type = (message as { type?: string }).type;
+        if (type === 'ff:fill') return Promise.resolve({ ok: true, kind: 'fill', report: report() });
+        return Promise.resolve({ ok: true, kind: 'pong', hostname: 'example.test', version: '0.1.0' });
+      },
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+
+    expect(root.querySelector('[data-testid="confirm-card"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="hostname"]')?.textContent).toBe('example.test');
+    expect(root.querySelector('[data-testid="fill"]')).toBeNull();
+    expect(mock.calls.executeScript).toHaveLength(0);
+    expect(mock.calls.sendMessage).toHaveLength(0);
+    expect(root.textContent ?? '').toContain('ТЕСТОВЫЕ ДАННЫЕ');
+
+    (buttonByTestId(root, 'confirm-fill') as HTMLButtonElement).click();
+    await flush();
+
+    // Domain confirmation is persisted (hostname only), then the fill runs on the active tab.
+    const settings = mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number> };
+    expect(Object.keys(settings.confirmedDomains)).toEqual(['example.test']);
+    expect(mock.calls.executeScript).toEqual([{ tabId: 7, files: ['content.js'] }]);
+    expect(mock.calls.sendMessage[0]).toMatchObject({ tabId: 7, message: { type: 'ff:fill', profileId: 'ru-valid', seed: 'fillforge', origin: 'popup' } });
+    expect(root.querySelector('[data-testid="report"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="report-summary"]')?.textContent).toContain('Заполнено: 2');
+    expect(root.querySelector('[data-testid="error"]')).toBeNull();
+  });
+
+  it('confirming the domain is required even if the user clicks Cancel: nothing is saved or injected', async () => {
+    const mock = installChromeMock({ tabs: [{ id: 3, url: 'https://new.test/' }] });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    (buttonByTestId(root, 'cancel-confirm') as HTMLButtonElement).click();
+    await flush();
+    expect(mock.calls.executeScript).toHaveLength(0);
+    expect(mock.calls.sendMessage).toHaveLength(0);
+    const settings = mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number> };
+    expect(settings.confirmedDomains).toEqual({});
+    expect(root.querySelector('[data-testid="fill"]')).toBeNull();
+  });
+});
+
+describe('popup: confirmed domain', () => {
+  it('fills with the selected profile and seed, saves the seed and shows the report with honest skip reasons', async () => {
+    const mock = installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 1, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 } } },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+      onSendMessage: () => Promise.resolve({ ok: true, kind: 'fill', report: report({ seed: 'my-seed', profileId: 'edge-cases', profileTitle: 'Edge-cases' }) }),
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+
+    expect(root.querySelector('[data-testid="confirm-card"]')).toBeNull();
+    const select = root.querySelector('[data-testid="profile-select"]') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Валидный пользователь RU', 'Edge-cases']);
+    select.value = 'edge-cases';
+    select.dispatchEvent(new Event('change'));
+    await flush();
+
+    const seedInput = root.querySelector('[data-testid="seed-input"]') as HTMLInputElement;
+    seedInput.value = 'my-seed';
+    seedInput.dispatchEvent(new Event('input'));
+    await flush();
+
+    (buttonByTestId(root, 'fill') as HTMLButtonElement).click();
+    await flush();
+
+    expect(mock.calls.sendMessage[0]).toMatchObject({ tabId: 5, message: { type: 'ff:fill', profileId: 'edge-cases', seed: 'my-seed', origin: 'popup' } });
+    const saved = mock.local.data['fillforge:settings'] as { profileId: string; seed: string };
+    expect(saved.profileId).toBe('edge-cases');
+    expect(saved.seed).toBe('my-seed');
+
+    // Report: per-field statuses, reasons and the test-data badge
+    const fields = Array.from(root.querySelectorAll('[data-testid="report-field"]'));
+    expect(fields).toHaveLength(3);
+    expect(fields[0]?.textContent).toContain('Заполнено');
+    expect(fields[2]?.textContent).toContain('Пропущено');
+    expect(fields[2]?.textContent).toContain('Загрузка файлов не поддерживается');
+    expect(root.textContent ?? '').toContain('ТЕСТОВЫЕ ДАННЫЕ');
+    expect(mock.local.data['fillforge:lastReport']).toEqual(report({ seed: 'my-seed', profileId: 'edge-cases', profileTitle: 'Edge-cases' }));
+  });
+
+  it('rejects an invalid seed with a readable error and does not inject', async () => {
+    const mock = installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 1, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 } } },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+      onSendMessage: () => Promise.resolve({ ok: true, kind: 'fill', report: report() }),
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    const seedInput = root.querySelector('[data-testid="seed-input"]') as HTMLInputElement;
+    seedInput.value = 'bad seed <script>';
+    seedInput.dispatchEvent(new Event('input'));
+    (buttonByTestId(root, 'fill') as HTMLButtonElement).click();
+    await flush();
+    expect(mock.calls.executeScript).toHaveLength(0);
+    expect(root.querySelector('[data-testid="error"]')?.textContent ?? '').toContain('Некорректный seed');
+    // The previous valid seed is still stored.
+    expect((mock.local.data['fillforge:settings'] as { seed: string }).seed).toBe('seed');
+  });
+
+  it('does not inject into a restricted page', async () => {
+    const mock = installChromeMock({ tabs: [{ id: 1, url: 'chrome://extensions/' }] });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    expect(root.textContent ?? '').toContain('На этой странице расширениям запрещено работать');
+    expect(root.querySelector('[data-testid="fill"]')).toBeNull();
+    expect(mock.calls.executeScript).toHaveLength(0);
+  });
+});
+
+describe('popup: error handling', () => {
+  it('shows a readable error when injection fails', async () => {
+    installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 1, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 } } },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+      inject: async () => {
+        throw new Error('Unexpected scripting failure');
+      },
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    (buttonByTestId(root, 'fill') as HTMLButtonElement).click();
+    await flush();
+    const error = root.querySelector('[data-testid="error"]');
+    expect(error?.textContent ?? '').toContain('Не удалось подключиться к странице');
+    expect(buttonByTestId(root, 'fill')?.disabled).toBe(false);
+  });
+
+  it('shows a readable error when the content script does not respond', async () => {
+    installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 1, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 } } },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+      onSendMessage: () => Promise.reject(new Error('Could not establish connection. Receiving end does not exist.')),
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    (buttonByTestId(root, 'fill') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="error"]')?.textContent ?? '').toContain('Скрипт FillForge не отвечает');
+    expect(root.querySelector('[data-testid="report"]')).toBeNull();
+  });
+
+  it('shows a readable error when storage cannot be read', async () => {
+    installChromeMock({
+      storageBroken: true,
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    expect(root.querySelector('[data-testid="error"]')?.textContent ?? '').toContain('Не удалось прочитать настройки');
+    expect(root.querySelector('[data-testid="fill"]')).toBeNull();
+  });
+
+  it('shows a readable error when the domain confirmation cannot be saved, and does not fill', async () => {
+    const mock = installChromeMock({
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+      onSendMessage: () => Promise.resolve({ ok: true, kind: 'fill', report: report() }),
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    mock.local.failSet = true;
+    (buttonByTestId(root, 'confirm-fill') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="error"]')?.textContent ?? '').toContain('Не удалось сохранить настройки');
+    expect(mock.calls.executeScript).toHaveLength(0);
+  });
+
+  it('surfaces a content error response verbatim (e.g. storage failure inside the content script)', async () => {
+    installChromeMock({
+      local: { 'fillforge:settings': { schemaVersion: 1, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 } } },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+      onSendMessage: () => Promise.resolve({ ok: false, kind: 'error', code: 'storage_read_failed', message: 'Не удалось прочитать настройки расширения. Попробуйте ещё раз.' }),
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    (buttonByTestId(root, 'fill') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="error"]')?.textContent ?? '').toContain('Не удалось прочитать настройки');
+  });
+
+  it('handles a missing active tab', async () => {
+    installChromeMock({ tabs: [] });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    expect(root.querySelector('[data-testid="error"]')?.textContent ?? '').toContain('Не удалось определить активную вкладку');
+  });
+});
+
+describe('popup: confirmed sites management', () => {
+  it('lists confirmed sites and revokes a confirmation', async () => {
+    const mock = installChromeMock({
+      local: {
+        'fillforge:settings': {
+          schemaVersion: 1, profileId: 'ru-valid', seed: 'seed',
+          confirmedDomains: { 'example.test': 1700000000000, 'other.test': 1700000001000 },
+        },
+      },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    (buttonByTestId(root, 'toggle-domains') as HTMLButtonElement).click();
+    await flush();
+    const names = Array.from(root.querySelectorAll('.domain-name')).map((n) => n.textContent);
+    expect(names).toEqual(['other.test', 'example.test']);
+
+    // Revoke the current domain: the list updates and the form is replaced by a confirmation card.
+    const revokeButtons = Array.from(root.querySelectorAll('[data-testid="revoke"]')) as HTMLButtonElement[];
+    revokeButtons[1]?.click();
+    await flush();
+    const saved = mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number> };
+    expect(saved.confirmedDomains).toEqual({ 'other.test': 1700000001000 });
+    expect(root.querySelector('[data-testid="fill"]')).toBeNull();
+    expect(root.querySelector('[data-testid="confirm-card"]')).not.toBeNull();
+    expect(root.textContent ?? '').toContain('other.test');
+  });
+
+  it('renders hostile page-derived labels as plain text (never as HTML)', async () => {
+    const hostile = report({
+      fields: [
+        { fieldKey: '0:x', label: '<img src=x onerror=alert(1)>', dataType: 'text', status: 'unclassified' as never, reason: 'unclassified', frame: 'top' },
+        { fieldKey: '1:y', label: '<script>alert(2)</script>', dataType: null, status: 'skipped', reason: 'closed_shadow', detail: '<b>detail</b>', frame: 'top' },
+      ],
+    });
+    installChromeMock({
+      local: {
+        'fillforge:settings': { schemaVersion: 1, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 } },
+        'fillforge:lastReport': hostile,
+      },
+      tabs: [{ id: 5, url: 'https://example.test/form' }],
+    });
+    const root = mountRoot();
+    const controller = createPopupController(root);
+    await controller.refresh();
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('b')).toBeNull();
+    expect(root.querySelector('script')).toBeNull();
+    expect(root.textContent ?? '').toContain('<img src=x onerror=alert(1)>');
+    expect(root.textContent ?? '').toContain('<b>detail</b>');
+  });
+});

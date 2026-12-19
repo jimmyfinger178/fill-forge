@@ -2,7 +2,7 @@
 // Connects the message protocol with the fill engine and the on-page overlays.
 // Singleton: repeated injections reuse the first instance.
 // Settings are read/written directly through chrome.storage.local (available to content scripts).
-import { createCatalog } from '../core/catalog';
+import { createCatalog, isValidSeed } from '../core/catalog';
 import { createStrategyRegistry } from './strategies/index';
 import { fillPage, DEFAULT_ENGINE_TIMEOUTS } from './engine';
 import { mountConfirmOverlay } from './overlay';
@@ -96,10 +96,6 @@ async function handleFill(request: FillRequest): Promise<ContentResponse> {
   const catalog = createCatalog();
   const hostname = currentHostname();
 
-  if (!catalog.profiles.has(request.profileId)) {
-    return { ok: false, kind: 'error', code: 'invalid_profile', message: USER_ERROR_TEXT.invalid_profile };
-  }
-
   if (filling) {
     return { ok: true, kind: 'pending', message: 'Заполнение уже выполняется. Дождитесь отчёта.' };
   }
@@ -107,10 +103,26 @@ async function handleFill(request: FillRequest): Promise<ContentResponse> {
   const loaded = await loadSettingsSafe(catalog);
   if (!loaded.ok) return loaded.response;
   const settings = loaded.settings;
+
+  // For the context-menu flow the saved profile and seed are authoritative; the popup sends its own.
+  let profileId = request.profileId;
+  let seed = request.seed;
+  if (request.origin === 'menu') {
+    profileId = settings.profileId;
+    seed = settings.seed;
+  }
+
+  if (!catalog.profiles.has(profileId)) {
+    return { ok: false, kind: 'error', code: 'invalid_profile', message: USER_ERROR_TEXT.invalid_profile };
+  }
+  if (!isValidSeed(seed)) {
+    return { ok: false, kind: 'error', code: 'invalid_seed', message: USER_ERROR_TEXT.invalid_seed };
+  }
+
   const confirmed = isDomainConfirmed(settings, hostname);
 
   if (confirmed) {
-    return runFill(catalog, hostname, request.profileId, request.seed);
+    return runFill(catalog, hostname, profileId, seed);
   }
 
   if (request.origin === 'popup') {
@@ -120,7 +132,7 @@ async function handleFill(request: FillRequest): Promise<ContentResponse> {
   }
 
   // Context-menu flow without confirmation: show the on-page overlay and wait for an explicit click.
-  showConfirmOverlay(catalog, hostname, request.profileId, request.seed, settings);
+  showConfirmOverlay(catalog, hostname, profileId, seed, settings);
   return { ok: true, kind: 'pending', message: 'Подтвердите домен в окне на странице.' };
 }
 

@@ -1,6 +1,6 @@
 :root {
-  color-scheme: light dark;
-  --ff-bg: #f5f7fb;
+  color-scheme: light;
+  --ff-bg: #f3f5fa;
   --ff-surface: #ffffff;
   --ff-text: #161b26;
   --ff-muted: #5b6577;
@@ -12,8 +12,11 @@
   --ff-warning-border: #e0a100;
   --ff-warning-text: #5c4300;
   --ff-ok: #0f7b3e;
-  --ff-skip: #6b7280;
+  --ff-ok-bg: #e3f6ea;
+  --ff-skip: #5b6577;
+  --ff-skip-bg: #eceff4;
   --ff-unknown: #9a5b00;
+  --ff-unknown-bg: #fff1d6;
   --ff-danger: #b42318;
   --ff-danger-bg: #fee4e2;
   --ff-radius: 10px;
@@ -30,8 +33,8 @@ body {
 }
 
 body {
-  width: 380px;
-  min-height: 200px;
+  width: 392px;
+  min-height: 220px;
   max-height: 600px;
   overflow-y: auto;
   background: var(--ff-bg);
@@ -39,9 +42,379 @@ body {
   font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
+h1,
+h2,
+p {
+  margin: 0;
+}
+
 .app {
   padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #4338ca, #0ea5e9);
+  color: #fff;
+  font-weight: 800;
+  font-size: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header h1 {
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.tagline {
+  color: var(--ff-muted);
+  font-size: 11.5px;
+}
+
+.badge-test {
+  flex: 0 0 auto;
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #1e1b4b;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.section {
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.muted {
+  color: var(--ff-muted);
+}
+
+.small {
+  font-size: 11.5px;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--ff-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ff-text);
+  font: inherit;
+}
+
+.input:focus-visible,
+.btn:focus-visible,
+.link-btn:focus-visible {
+  outline: 2px solid var(--ff-accent);
+  outline-offset: 1px;
+}
+
+.mono {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 12px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.seed-row .input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.actions-row {
+  margin-top: 2px;
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: 600 13px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  cursor: pointer;
+}
+
+.btn.small {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.btn.primary {
+  background: var(--ff-accent);
+  color: var(--ff-accent-text);
+}
+
+.btn.primary:hover {
+  background: var(--ff-accent-hover);
+}
+
+.btn.primary[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn.ghost {
+  background: #eef0f6;
+  color: var(--ff-text);
+  border-color: var(--ff-border);
+}
+
+.btn.ghost:hover {
+  background: #e3e7f0;
+}
+
+.link-btn {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ff-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.site-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.chip.ok {
+  background: var(--ff-ok-bg);
+  color: var(--ff-ok);
+}
+
+.confirm-card {
+  border: 2px solid var(--ff-warning-border);
+  background: var(--ff-warning-bg);
+  color: var(--ff-warning-text);
+  border-radius: 10px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.confirm-card .muted {
+  color: #6b5514;
+}
+
+.confirm-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.host {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 1px 5px;
+  border-radius: 5px;
+  word-break: break-all;
+}
+
+.notice {
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.notice.ok {
+  background: var(--ff-ok-bg);
+  color: var(--ff-ok);
+}
+
+.notice.warn {
+  background: var(--ff-warning-bg);
+  color: var(--ff-warning-text);
+}
+
+.notice.error {
+  background: var(--ff-danger-bg);
+  color: var(--ff-danger);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.notice.error .link-btn {
+  color: var(--ff-danger);
+  flex: 0 0 auto;
+}
+
+.report-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.report h2 {
+  font-size: 14px;
+}
+
+.summary {
+  font-weight: 600;
+}
+
+.field-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.field {
+  border: 1px solid var(--ff-border);
+  border-left-width: 4px;
+  border-radius: 7px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.field.status-filled {
+  border-left-color: var(--ff-ok);
+}
+
+.field.status-skipped {
+  border-left-color: var(--ff-skip);
+}
+
+.field.status-unknown {
+  border-left-color: var(--ff-unknown);
+  background: #fffaf0;
+}
+
+.field-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.field-label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.field-status {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-filled .field-status {
+  color: var(--ff-ok);
+}
+
+.status-skipped .field-status {
+  color: var(--ff-skip);
+}
+
+.status-unknown .field-status {
+  color: var(--ff-unknown);
+}
+
+.field-meta {
+  font-size: 11px;
+  color: var(--ff-muted);
+}
+
+.field-reason {
+  font-size: 11.5px;
+  color: var(--ff-text);
+}
+
+.domain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.domain-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.domain-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.domain-item .btn {
+  margin-left: auto;
+}
+
+.footer {
+  text-align: center;
+  padding: 2px 0 2px;
 }
