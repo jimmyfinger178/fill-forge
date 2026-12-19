@@ -1,0 +1,151 @@
+// Edge-case generators: boundary, malformed and hostile-looking values for QA.
+// Values are deterministic for a given seed and field. The browser may sanitize
+// some of them (e.g. text inside input[type=number]) — this is documented.
+import type { DataType } from '../../shared/fields';
+import type { FieldDescriptor } from '../../shared/fields';
+import { FEMALE_FIRST_NAMES, LAST_NAMES_NEUTRAL } from '../data/dict';
+import { completeInn, completeOgrn, completeSnils, corruptChecksum } from '../validators/ru';
+import { type GeneratorContext, type ValueGenerator } from './types';
+
+const LONG = 5000;
+
+const XSS_SAMPLES = [
+  '<script>alert(1)</script>',
+  '"><img src=x onerror=alert(1)>',
+  '\'><svg/onload=alert(1)>',
+  '<iframe src=javascript:alert(1)>',
+  '</textarea><script>alert(1)</script>',
+] as const;
+
+const SQL_SAMPLES = ["' OR '1'='1", "admin'--", '1; DROP TABLE users; --', '" OR ""="'] as const;
+
+const UNICODE_SAMPLES = [
+  'Тест\u200Bс\u200Bнулевой\u200Bшириной',
+  'Смешанный\u202Eтекст\u202C',
+  '😀🚀✨ Тест с эмодзи',
+  '  Пробелы по краям  ',
+  'Ĕlītĕ sëd dö dôlôr',
+  '中文测试值',
+  'يَا أَيُّهَا',
+] as const;
+
+function longString(rng: GeneratorContext['rng']): string {
+  const unit = 'ДлинныйТекстДляПроверкиОграниченийВвода1234567890 ';
+  let out = '';
+  while (out.length < LONG) out += unit;
+  return out.slice(0, LONG - 4) + String(rng.int(1000, 9999));
+}
+
+function textEdge(ctx: GeneratorContext, extra: readonly string[] = []): string[] {
+  return [...XSS_SAMPLES, ...SQL_SAMPLES, ...UNICODE_SAMPLES, ...extra, longString(ctx.rng)];
+}
+
+function validInn12(rng: GeneratorContext['rng']): string {
+  const body = String(rng.int(1, 92)).padStart(2, '0') + rng.string(8, '0123456789');
+  return completeInn(body) ?? '770708389300';
+}
+
+function validInn10(rng: GeneratorContext['rng']): string {
+  const body = String(rng.int(1, 92)).padStart(2, '0') + rng.string(7, '0123456789');
+  return completeInn(body) ?? '7707083893';
+}
+
+function validSnils(rng: GeneratorContext['rng']): string {
+  return completeSnils(rng.string(9, '0123456789')) ?? '11223344595';
+}
+
+function validOgrn(bodyLength: 12 | 14, rng: GeneratorContext['rng'], first: string): string {
+  const body = first + rng.string(bodyLength - 1, '0123456789');
+  return completeOgrn(body) ?? (bodyLength === 12 ? '1027700132195' : '304500116000157');
+}
+
+type EdgeBuilder = (ctx: GeneratorContext) => string[];
+
+function dateEdge(field: FieldDescriptor): string[] {
+  if (field.inputType === 'date') {
+    // 2023-02-29 is not a real date: the browser will blank the field. That is honest edge behaviour.
+    return ['2024-02-29', '2023-02-29', '1900-02-29', '2000-02-29', '0001-01-01'];
+  }
+  return ['29.02.2024', '29.02.2023', '31.04.2025', '30.02.2024', '00.00.0000', '32.13.2024', '01.01.1900', '31.12.9999'];
+}
+
+const EDGE_BUILDERS: Record<DataType, EdgeBuilder> = {
+  firstName: (ctx) => textEdge(ctx, ['А', 'Ярослава-Мария', '12345']),
+  lastName: (ctx) => textEdge(ctx, ['Я', 'Иванов-Петров-Сидоров']),
+  middleName: (ctx) => textEdge(ctx, ['О', 'Отчество\u0007с\u0000символом']),
+  fullName: (ctx) => textEdge(ctx, ['И', `${ctx.rng.pick(FEMALE_FIRST_NAMES)} ${ctx.rng.pick(LAST_NAMES_NEUTRAL)}`]),
+  email: (ctx) =>
+    textEdge(ctx, [
+      'not-an-email',
+      'user@',
+      '@example.com',
+      'a..b@example.com',
+      'user+tag@example.com',
+      'USER@EXAMPLE.COM',
+      `${'a'.repeat(240)}@example.com`,
+      'user@example',
+    ]),
+  password: (ctx) => [
+    'a',
+    '      ',
+    'ПарольСКириллицей1!',
+    '😀🔒🚀' + ctx.rng.string(8, 'abc123'),
+    'P@ssw0rd\u0000with\u0000null',
+    'x'.repeat(LONG),
+    '<script>alert(1)</script>',
+  ],
+  phone: (ctx) => textEdge(ctx, ['+7', '8', '+7 (000) 000-00-00', '12345', '8 (999) 999-99-99 доб. 123', '+7 (999) 999-99-99', `+7${'9'.repeat(30)}`, '+7 (abc) def-gh-ij']),
+  birthDate: (ctx) => dateEdge(ctx.field),
+  date: (ctx) => dateEdge(ctx.field),
+  city: (ctx) => textEdge(ctx, ['г. Москва', 'Санкт-Петербург', 'Москва ']),
+  address: (ctx) => textEdge(ctx, ['', '   ', 'д. 1']),
+  postalCode: (ctx) => textEdge(ctx, ['000000', '12345', '1234567', 'abcde', '-1']),
+  login: (ctx) => textEdge(ctx, ['a', 'user name', 'user@name', 'Ёжик', 'a'.repeat(300)]),
+  organization: (ctx) => textEdge(ctx, ['ООО «»', 'ИП']),
+  inn: (ctx) => [
+    corruptChecksum(validInn12(ctx.rng)),
+    corruptChecksum(validInn10(ctx.rng)),
+    '12345',
+    '000000000000',
+    '12345678901234567890',
+    'абвгдеёжзи',
+    '7707083893',
+    validInn10(ctx.rng),
+  ],
+  snils: (ctx) => [corruptChecksum(validSnils(ctx.rng)), '1234567890', '123456789012', '00000000000', 'абвгдеёжзий', validSnils(ctx.rng)],
+  ogrn: (ctx) => [corruptChecksum(validOgrn(12, ctx.rng, '1')), '123456789012', '12345678901234', '0000000000000', 'abcdefghijklm', validOgrn(12, ctx.rng, '5')],
+  ogrnip: (ctx) => [corruptChecksum(validOgrn(14, ctx.rng, '3')), '12345678901234', '123456789012', '000000000000000', 'abcdefghijklmno', validOgrn(14, ctx.rng, '3')],
+  kpp: (ctx) => textEdge(ctx, ['0000AA000', '770701001', '12345', '77O1AB001']),
+  bik: (ctx) => textEdge(ctx, ['000000000', '044525225', '12345678', '1234567890']),
+  passport: (ctx) => textEdge(ctx, ['0000 000000', '1234 123456', '12 34 567890', '00 00 000000']),
+  url: (ctx) => textEdge(ctx, ['javascript:alert(1)', 'not a url', 'ftp://example.com', 'https://example.com/' + 'a'.repeat(300)]),
+  number: (ctx) => {
+    const values = ['0', '-1', '1e309', '999999999999999999999', '1.5', '-0', 'abc'];
+    if (ctx.field.min !== null) values.push(String(ctx.field.min), String(ctx.field.min - 1));
+    if (ctx.field.max !== null) values.push(String(ctx.field.max), String(ctx.field.max + 1));
+    return values;
+  },
+  text: (ctx) => textEdge(ctx, ['', '   ', 'a', '0', 'null', 'undefined', 'NaN']),
+  textarea: (ctx) => [
+    ...textEdge(ctx, ['', '   ']),
+    Array.from({ length: 60 }, (_, i) => `Строка ${i + 1}: проверка многострочного ввода`).join('\n'),
+  ],
+  consent: () => [''],
+};
+
+export function createEdgeGenerator(type: DataType): ValueGenerator {
+  const build = EDGE_BUILDERS[type];
+  return {
+    id: `edge:${type}`,
+    title: `Edge-cases: ${type}`,
+    generate: (ctx) => {
+      const values = build(ctx);
+      if (values.length === 0) return '';
+      return ctx.rng.pick(values);
+    },
+  };
+}
+
+export const EDGE_TYPES: readonly DataType[] = Object.keys(EDGE_BUILDERS) as DataType[];
+
+export const EDGE_GENERATORS: readonly ValueGenerator[] = EDGE_TYPES.map(createEdgeGenerator);

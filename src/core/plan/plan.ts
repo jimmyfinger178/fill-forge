@@ -1,0 +1,76 @@
+// Fill planning: converts classified fields into deterministic generation tasks.
+// Pure, DOM-free, fully testable.
+import type { DataType, FieldDescriptor } from '../../shared/fields';
+import { generateValue, type CoreCatalog, type Profile } from '../catalog';
+import { classifyField } from '../classify/classify';
+import { fieldRng, type Rng } from '../rng';
+
+export interface PlannedField {
+  descriptor: FieldDescriptor;
+  /** Null when the field is not recognized; it will be reported as skipped. */
+  dataType: DataType | null;
+  /** Deterministic value; null for skipped or non-text controls. */
+  value: string | null;
+  /** For checkbox fields: whether to check it. */
+  checked: boolean | null;
+}
+
+export interface FillPlan {
+  profileId: string;
+  seed: string;
+  fields: PlannedField[];
+}
+
+export function buildFieldKey(index: number, descriptor: FieldDescriptor): string {
+  const base = descriptor.name || descriptor.id || descriptor.autocomplete || descriptor.label || 'field';
+  const clean = base.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'field';
+  return `${index}:${clean}`;
+}
+
+function chooseGender(rng: Rng): 'male' | 'female' {
+  return rng.bool(0.5) ? 'male' : 'female';
+}
+
+export function planField(
+  catalog: CoreCatalog,
+  profile: Profile,
+  seed: string,
+  _index: number,
+  descriptor: FieldDescriptor,
+): PlannedField {
+  const dataType = classifyField(descriptor);
+  if (dataType === null) {
+    return { descriptor, dataType: null, value: null, checked: null };
+  }
+  if (dataType === 'consent') {
+    return { descriptor, dataType, value: null, checked: profile.tickConsent ? true : null };
+  }
+  const rng = fieldRng(seed, profile.id, descriptor.key);
+  const gender = chooseGender(fieldRng(seed, profile.id, `${descriptor.key}:gender`));
+  const value = generateValue(catalog, {
+    profileId: profile.id,
+    seed,
+    type: dataType,
+    gender,
+    field: descriptor,
+    rng,
+  });
+  return { descriptor, dataType, value, checked: null };
+}
+
+export function buildPlan(
+  catalog: CoreCatalog,
+  profileId: string,
+  seed: string,
+  descriptors: readonly FieldDescriptor[],
+): FillPlan {
+  const profile = catalog.profiles.get(profileId);
+  if (!profile) throw new Error(`Unknown profile "${profileId}"`);
+  const planFieldByIndex = (descriptor: FieldDescriptor, index: number): PlannedField =>
+    planField(catalog, profile, seed, index, descriptor);
+  const fields = descriptors.map((descriptor, index) => {
+    const withKey: FieldDescriptor = descriptor.key ? descriptor : { ...descriptor, key: buildFieldKey(index, descriptor) };
+    return planFieldByIndex(withKey, index);
+  });
+  return { profileId, seed, fields };
+}
