@@ -7,7 +7,7 @@ import { ok, pressEscape, remainingMs, skipped, unknown } from '../strategy';
 import { clickRefusal, safeClick } from '../dom/safe-click';
 import { isHiddenForUser } from '../dom/visibility';
 import { waitFor } from '../dom/wait';
-import { normalizeOptionText } from './choices';
+import { matchOption, type OptionItem } from '../../core/options';
 
 export interface ComboboxTimeouts {
   /** How long to wait for the listbox to appear after the click. */
@@ -88,21 +88,24 @@ function looksVirtualized(listbox: Element, options: readonly Element[]): boolea
   return false;
 }
 
-function findMatchingOption(options: readonly Element[], preferred: string | null): { option: Element; fallback: boolean } | null {
-  if (options.length === 0) return null;
-  if (preferred) {
-    const target = normalizeOptionText(preferred);
-    const firstWord = target.split(' ')[0] ?? target;
-    const exact = options.find((o) => normalizeOptionText(o.textContent ?? '') === target);
-    if (exact) return { option: exact, fallback: false };
-    const partial = options.find((o) => {
-      const text = normalizeOptionText(o.textContent ?? '');
-      return text.includes(target) || (firstWord.length >= 3 && text.includes(firstWord));
-    });
-    if (partial) return { option: partial, fallback: false };
-  }
-  const first = options[0];
-  return first ? { option: first, fallback: true } : null;
+type ComboboxChoice =
+  | { kind: 'matched'; option: Element; fallback: boolean }
+  | { kind: 'no_options' }
+  | { kind: 'not_found' };
+
+function findMatchingOption(options: readonly Element[], preferred: string | null, dataType: DataType): ComboboxChoice {
+  if (options.length === 0) return { kind: 'no_options' };
+  const items: OptionItem[] = options.map((option) => {
+    const item: OptionItem = { text: option.textContent ?? '' };
+    const raw = option.getAttribute('value');
+    if (raw !== null) item.valueAttr = raw;
+    if (option.getAttribute('aria-disabled') === 'true') item.disabled = true;
+    return item;
+  });
+  const match = matchOption(items, preferred, dataType);
+  if (match.kind !== 'matched') return match;
+  const option = options[match.index];
+  return option ? { kind: 'matched', option, fallback: match.fallback } : { kind: 'no_options' };
 }
 
 function isExpanded(trigger: Element): boolean | null {
@@ -178,9 +181,13 @@ export class AriaComboboxStrategy implements FillStrategy {
       return skipped('virtualized_widget', `Отрисовано вариантов: ${options.length}`);
     }
 
-    // 5. Choose an option by visible text.
-    const match = findMatchingOption(options, ctx.generated);
-    if (!match) {
+    // 5. Choose an option semantically (synonyms, formats) by visible text; placeholders are never clicked.
+    const match = findMatchingOption(options, ctx.generated, ctx.dataType);
+    if (match.kind === 'no_options') {
+      pressEscape(trigger);
+      return skipped('no_options', 'В открытом списке нет доступных вариантов');
+    }
+    if (match.kind === 'not_found') {
       pressEscape(trigger);
       return skipped('option_not_found');
     }

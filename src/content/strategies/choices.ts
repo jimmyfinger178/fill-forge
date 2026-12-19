@@ -1,8 +1,11 @@
 // Checkbox (consent) and native <select> strategies.
 import type { DataType, FieldDescriptor } from '../../shared/fields';
+import { matchOption, normalizeOptionText, type OptionItem } from '../../core/options';
 import type { FillOutcome, FillStrategy, StrategyContext } from '../strategy';
 import { ok, skipped, unknown } from '../strategy';
 import { checkCheckbox, selectOptionIndex } from '../dom/write';
+
+export { normalizeOptionText };
 
 export class CheckboxStrategy implements FillStrategy {
   readonly id = 'checkbox';
@@ -25,49 +28,43 @@ export class CheckboxStrategy implements FillStrategy {
   }
 }
 
-export interface SelectChoice {
-  index: number;
-  text: string;
-  /** True when the preferred value was unavailable and another real option was chosen. */
-  fallback: boolean;
-}
+export type SelectChoice =
+  | { kind: 'matched'; index: number; text: string; /** True when the preferred value was unavailable and another real option was chosen. */ fallback: boolean }
+  | { kind: 'no_options' }
+  | { kind: 'not_found' };
 
-export function normalizeOptionText(text: string): string {
-  return text.replace(/\s+/g, ' ').trim().toLowerCase();
+/** Reads structural option data: visible text and the value attribute (never the `.value` property). */
+function selectItems(select: Element): OptionItem[] {
+  const options = Array.from((select as HTMLSelectElement).options ?? []);
+  return options.map((option) => {
+    const item: OptionItem = { text: option.textContent ?? '' };
+    const raw = option.getAttribute('value');
+    if (raw !== null) item.valueAttr = raw;
+    if (option.disabled || option.hidden) item.disabled = true;
+    return item;
+  });
 }
 
 /**
- * Picks an option from a native <select> using option TEXT (and the value attribute
- * via getAttribute, never the `.value` property). Placeholders — empty text, or an
- * explicit value="" — are skipped. Returns null when there is nothing to choose.
+ * Picks an option from a native <select> using option TEXT and the value attribute
+ * via getAttribute. Placeholders — empty text, explicit value="", "(Select Card Type)",
+ * "Select …", "Month"/"Day"/"Year" — are never chosen. Strict semantic types
+ * (country, card brand, month/year/day, gender, title) return `not_found` instead of
+ * guessing when no option matches.
  */
-export function chooseSelectOption(select: Element, preferred: string | null): SelectChoice | null {
+export function chooseSelectOption(select: Element, preferred: string | null, dataType: DataType): SelectChoice {
   const options = Array.from((select as HTMLSelectElement).options ?? []);
-  const usable: { index: number; text: string; raw: string }[] = [];
-  options.forEach((option, index) => {
-    if (option.disabled || option.hidden) return;
-    const raw = (option.getAttribute('value') ?? '').trim();
-    const text = normalizeOptionText(option.textContent ?? '');
-    if (text === '') return;
-    if (option.hasAttribute('value') && raw === '') return; // explicit placeholder
-    usable.push({ index, text, raw: raw.toLowerCase() });
-  });
-  if (usable.length === 0) return null;
-
-  if (preferred) {
-    const target = normalizeOptionText(preferred);
-    const exact = usable.find((o) => o.text === target || o.raw === target);
-    if (exact) return { index: exact.index, text: exact.text, fallback: false };
-    const firstWord = target.split(' ')[0] ?? target;
-    const partial = usable.find((o) => o.text.includes(target) || (firstWord.length >= 3 && o.text.includes(firstWord)));
-    if (partial) return { index: partial.index, text: partial.text, fallback: false };
-    // The preferred value is not offered: choose a real available option and say so honestly.
-    const first = usable[0];
-    return first ? { index: first.index, text: first.text, fallback: true } : null;
-  }
-
-  const first = usable[0];
-  return first ? { index: first.index, text: first.text, fallback: false } : null;
+  const items = selectItems(select);
+  const match = matchOption(items, preferred, dataType);
+  if (match.kind === 'no_options') return { kind: 'no_options' };
+  if (match.kind === 'not_found') return { kind: 'not_found' };
+  const option = options[match.index];
+  return {
+    kind: 'matched',
+    index: match.index,
+    text: normalizeOptionText(option?.textContent ?? ''),
+    fallback: match.fallback,
+  };
 }
 
 export class NativeSelectStrategy implements FillStrategy {
@@ -79,8 +76,9 @@ export class NativeSelectStrategy implements FillStrategy {
 
   fill(ctx: StrategyContext): Promise<FillOutcome> {
     try {
-      const choice = chooseSelectOption(ctx.candidate.element, ctx.generated);
-      if (!choice) return Promise.resolve(skipped('no_options'));
+      const choice = chooseSelectOption(ctx.candidate.element, ctx.generated, ctx.dataType);
+      if (choice.kind === 'no_options') return Promise.resolve(skipped('no_options'));
+      if (choice.kind === 'not_found') return Promise.resolve(skipped('option_not_found'));
       const result = selectOptionIndex(ctx.candidate.element, choice.index);
       if (result.canceled) {
         return Promise.resolve(unknown('write_unverified', 'Событие change отменено обработчиком страницы'));

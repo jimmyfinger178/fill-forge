@@ -10,3 +10,5 @@ export { getPersona, isPersonaProfile, deriveMiddleName, ageAt, transliterate, l
 export type { Persona, CardInfo, VehicleInfo, PhoneParts, CardBrand } from './persona';
 export * as validators from './validators/ru';
 export * as intlValidators from './validators/intl';
+export { matchOption, isStrictOptionType, isPlaceholderOption, normalizeOptionText, parseMonth, parseDay } from './options';
+export type { OptionItem, OptionMatch } from './options';

@@ -26,7 +26,7 @@ export const REASON_TEXT: Record<ReasonCode, string> = {
   write_unverified: 'Значение записано, но события не отработали — итог неизвестен',
   widget_not_opened: 'Виджет не открылся после клика',
   widget_timeout: 'Виджет не ответил вовремя',
-  option_not_found: 'Не удалось выбрать подходящий вариант в списке',
+  option_not_found: 'В списке нет подходящего варианта для этого поля',
   deadline_exceeded: 'Исчерпан общий лимит времени заполнения',
   unreachable_frame: 'Содержимое фрейма недоступно',
   domain_not_confirmed: 'Домен не подтверждён',
