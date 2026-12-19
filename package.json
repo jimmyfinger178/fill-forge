@@ -1,0 +1,32 @@
+{
+  "name": "fill-forge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Браузерное расширение, которое заполняет веб-формы реалистичными тестовыми данными по клику. Всё локально.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:security": "node scripts/check-security.mjs",
+    "package": "node scripts/package.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "demo": "node scripts/serve-demo.mjs",
+    "test:e2e": "node scripts/build-e2e.mjs && playwright test",
+    "verify": "npm run typecheck && npm run test && npm run build && npm run check:security"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

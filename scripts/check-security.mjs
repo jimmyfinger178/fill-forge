@@ -1,0 +1,245 @@
+// Security audit of the shipped code. Run: npm run check:security
+// Checks source files and built bundle for forbidden APIs/patterns and validates the manifest.
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const ALLOWED_PERMISSIONS = ['activeTab', 'storage', 'scripting', 'contextMenus'];
+const FORBIDDEN_MANIFEST_KEYS = [
+  'host_permissions',
+  'optional_host_permissions',
+  'content_scripts',
+  'web_accessible_resources',
+  'externally_connectable',
+  'update_url',
+  'key',
+  'oauth2',
+  'sandbox',
+  'chrome_url_overrides',
+  'tts_engine',
+  'native_messaging',
+];
+
+const FORBIDDEN_SOURCE_PATTERNS = [
+  ['network:fetch', /\bfetch\s*\(/],
+  ['network:xhr', /\bXMLHttpRequest\b/],
+  ['network:websocket', /\bWebSocket\b/],
+  ['network:eventsource', /\bEventSource\b/],
+  ['network:beacon', /\bsendBeacon\b/],
+  ['network:importScripts', /\bimportScripts\s*\(/],
+  ['network:dynamic-import', /\bimport\s*\(/],
+  ['network:rtc', /\bRTCPeerConnection\b/],
+  ['code:eval', /\beval\s*\(/],
+  ['code:new-function', /\bnew\s+Function\b/],
+  ['code:string-timer', /\bset(?:Timeout|Interval)\s*\(\s*['"`]/],
+  ['dom:innerHTML', /\binnerHTML\b/],
+  ['dom:outerHTML', /\bouterHTML\b/],
+  ['dom:insertAdjacentHTML', /\binsertAdjacentHTML\b/],
+  ['dom:document-write', /\bdocument\s*\.\s*write(?:ln)?\s*\(/],
+  ['dom:createContextualFragment', /\bcreateContextualFragment\b/],
+  ['dom:srcdoc', /\bsrcdoc\b/],
+  ['dom:execCommand', /\bexecCommand\s*\(/],
+  ['storage:sync', /\bstorage\s*\.\s*sync\b/],
+  ['chrome:tabs-update-url', /\btabs\s*\.\s*update\s*\(/],
+  ['chrome:cookies', /\bcookies\s*\./],
+  ['chrome:webrequest', /\bwebRequest\b/],
+  ['chrome:declarativeNetRequest', /\bdeclarativeNetRequest\b/],
+  ['chrome:downloads', /\bdownloads\s*\./],
+  ['chrome:history', /\bhistory\s*\.\s*(?:search|getVisits|addUrl)\b/],
+  ['chrome:bookmarks', /\bbookmarks\s*\./],
+  ['chrome:identity', /\bidentity\s*\./],
+];
+
+// `.value` may only be assigned (`el.value = ...`), never read.
+const VALUE_ASSIGNMENT = /\.\s*value\s*=(?!=)/;
+
+async function walk(dir, filter) {
+  /** @type {string[]} */
+  const out = [];
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await walk(full, filter)));
+    else if (filter(full)) out.push(full);
+  }
+  return out;
+}
+
+function stripComments(source) {
+  // Good enough for our own code: removes block and line comments, keeps strings intact.
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/(^|[^:\\])\/\/[^\n]*/g, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
+}
+
+function lineOf(source, index) {
+  return source.slice(0, index).split('\n').length;
+}
+
+/** @type {{file:string,line:number,rule:string,excerpt:string}[]} */
+const violations = [];
+
+function checkPatterns(rel, source, rules) {
+  const code = stripComments(source);
+  for (const [name, re] of rules) {
+    const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+    let match;
+    while ((match = global.exec(code)) !== null) {
+      violations.push({ file: rel, line: lineOf(code, match.index), rule: name, excerpt: match[0].trim() });
+      if (match[0].length === 0) global.lastIndex++;
+    }
+  }
+}
+
+function checkValueReads(rel, source) {
+  const code = stripComments(source);
+  const re = /\.\s*value\b/g;
+  let match;
+  while ((match = re.exec(code)) !== null) {
+    const tail = code.slice(match.index, match.index + 40);
+    if (!VALUE_ASSIGNMENT.test(tail)) {
+      violations.push({
+        file: rel,
+        line: lineOf(code, match.index),
+        rule: 'write-only:value-read',
+        excerpt: code.slice(Math.max(0, match.index - 20), match.index + 20).replace(/\s+/g, ' '),
+      });
+    }
+  }
+}
+
+function toPosix(p) {
+  return p.split(sep).join('/');
+}
+
+async function main() {
+  const srcFiles = await walk(join(root, 'src'), (f) => f.endsWith('.ts') || f.endsWith('.json') || f.endsWith('.html') || f.endsWith('.css'));
+
+  for (const file of srcFiles) {
+    const rel = toPosix(relative(root, file));
+    const source = await readFile(file, 'utf8');
+
+    if (rel.endsWith('.ts')) {
+      checkPatterns(rel, source, FORBIDDEN_SOURCE_PATTERNS);
+      // Write-only guarantee applies to every file that works with page DOM.
+      if (rel.startsWith('src/content/') || rel.startsWith('src/core/')) {
+        checkValueReads(rel, source);
+      }
+      // URL literals are allowed only in generator data (they are generated values, never fetched).
+      if (!rel.startsWith('src/core/generators/')) {
+        const code = stripComments(source);
+        const urlRe = /https?:\/\//g;
+        let m;
+        while ((m = urlRe.exec(code)) !== null) {
+          violations.push({ file: rel, line: lineOf(code, m.index), rule: 'network:url-literal', excerpt: code.slice(m.index, m.index + 40) });
+        }
+      }
+    }
+  }
+
+  // ---- Manifest audit ----
+  const manifestPath = join(root, 'src', 'manifest.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const manifestProblems = [];
+  if (manifest.manifest_version !== 3) manifestProblems.push('manifest_version must be 3');
+  for (const key of FORBIDDEN_MANIFEST_KEYS) {
+    if (key in manifest) manifestProblems.push(`forbidden key present: ${key}`);
+  }
+  const perms = manifest.permissions ?? [];
+  for (const p of perms) {
+    if (!ALLOWED_PERMISSIONS.includes(p)) manifestProblems.push(`unexpected permission: ${p}`);
+  }
+  for (const p of ALLOWED_PERMISSIONS) {
+    if (!perms.includes(p)) manifestProblems.push(`missing required permission: ${p}`);
+  }
+  if (manifest.optional_permissions && manifest.optional_permissions.length > 0) {
+    manifestProblems.push('optional_permissions are not allowed');
+  }
+  if (Array.isArray(manifest.content_security_policy)) {
+    manifestProblems.push('content_security_policy must use the object form');
+  }
+  for (const problem of manifestProblems) {
+    violations.push({ file: 'src/manifest.json', line: 1, rule: 'manifest', excerpt: problem });
+  }
+
+  // ---- HTML/CSS audit (sources and built output) ----
+  const webFiles = [
+    ...(await walk(join(root, 'src'), (f) => f.endsWith('.html') || f.endsWith('.css'))),
+    ...(await walk(join(root, 'dist'), (f) => f.endsWith('.html') || f.endsWith('.css') || f.endsWith('.json'))),
+  ];
+  for (const file of webFiles) {
+    const rel = toPosix(relative(root, file));
+    const source = await readFile(file, 'utf8');
+    if (/https?:\/\//i.test(source)) {
+      violations.push({ file: rel, line: lineOf(source, source.search(/https?:\/\//i)), rule: 'network:external-url', excerpt: source.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? '' });
+    }
+    if (/\son[a-z]+\s*=/i.test(source) && rel.endsWith('.html')) {
+      violations.push({ file: rel, line: 1, rule: 'dom:inline-handler', excerpt: 'inline event handler' });
+    }
+    if (/@import\b/i.test(source) || /\burl\s*\(/i.test(source) && rel.endsWith('.css')) {
+      violations.push({ file: rel, line: 1, rule: 'network:css-resource', excerpt: '@import/url() in css' });
+    }
+    if (rel.endsWith('.html') && /<script[^>]+src\s*=\s*["'](?!popup\.js)/i.test(source)) {
+      violations.push({ file: rel, line: 1, rule: 'network:html-script-src', excerpt: 'external script tag' });
+    }
+    if (rel.endsWith('.html')) {
+      const linkRe = /<link\b[^>]*>/gi;
+      let linkMatch;
+      while ((linkMatch = linkRe.exec(source)) !== null) {
+        const tag = linkMatch[0];
+        const isLocalStylesheet = /rel\s*=\s*["']stylesheet["']/i.test(tag) && /href\s*=\s*["'](?!\/\/|[a-z][a-z0-9+.-]*:|https?:)[^"']+\.css["']/i.test(tag);
+        if (!isLocalStylesheet) {
+          violations.push({ file: rel, line: lineOf(source, linkMatch.index), rule: 'network:html-link', excerpt: tag.slice(0, 80) });
+        }
+      }
+    }
+  }
+
+  // ---- Built bundle audit ----
+  const distDir = join(root, 'dist');
+  let distExists = false;
+  try {
+    distExists = (await stat(distDir)).isDirectory();
+  } catch {
+    distExists = false;
+  }
+  if (distExists) {
+    const built = await walk(distDir, (f) => f.endsWith('.js'));
+    for (const file of built) {
+      const rel = toPosix(relative(root, file));
+      const source = await readFile(file, 'utf8');
+      checkPatterns(rel, source, FORBIDDEN_SOURCE_PATTERNS.filter(([name]) => name !== 'network:dynamic-import'));
+      // dynamic import() in a classic content script bundle would be a runtime fetch
+      if (/\bimport\s*\(/.test(stripComments(source))) {
+        violations.push({ file: rel, line: 1, rule: 'network:dynamic-import', excerpt: 'import(' });
+      }
+    }
+    const builtManifest = JSON.parse(await readFile(join(distDir, 'manifest.json'), 'utf8'));
+    for (const key of FORBIDDEN_MANIFEST_KEYS) {
+      if (key in builtManifest) violations.push({ file: 'dist/manifest.json', line: 1, rule: 'manifest', excerpt: `forbidden key present: ${key}` });
+    }
+    if (builtManifest.host_permissions) {
+      violations.push({ file: 'dist/manifest.json', line: 1, rule: 'manifest', excerpt: 'host_permissions present' });
+    }
+  }
+
+  if (violations.length > 0) {
+    console.error(`Security check FAILED: ${violations.length} violation(s)`);
+    for (const v of violations) console.error(`  ${v.file}:${v.line} [${v.rule}] ${v.excerpt}`);
+    process.exit(1);
+  }
+
+  console.log('Security check passed.');
+  console.log(`  source files scanned: ${srcFiles.length}`);
+  console.log(`  manifest permissions: ${perms.join(', ') || '(none)'}`);
+  console.log('  no network APIs, no unsafe DOM sinks, no value reads, no forbidden permissions');
+}
+
+await main();

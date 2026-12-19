@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-e2e/
+release/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+Thumbs.db
