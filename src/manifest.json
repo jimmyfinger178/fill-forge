@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "FillForge",
   "short_name": "FillForge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Заполняет веб-формы реалистичными тестовыми данными по клику. Всё локально: данные не покидают ваш компьютер.",
   "homepage_url": "https://jimmyfinger178.github.io/fill-forge/",
   "minimum_chrome_version": "110",

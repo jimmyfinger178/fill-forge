@@ -63,7 +63,7 @@ describe('platform: content messaging', () => {
   });
 
   it('passes through valid responses and rejects malformed ones', async () => {
-    installChromeMock({ onSendMessage: () => Promise.resolve({ ok: true, kind: 'pong', hostname: 'example.test', version: '0.2.0' }) });
+    installChromeMock({ onSendMessage: () => Promise.resolve({ ok: true, kind: 'pong', hostname: 'example.test', version: '0.3.0' }) });
     expect(await sendToContent(1, { type: 'ff:ping' })).toMatchObject({ ok: true, kind: 'pong' });
 
     installChromeMock({ onSendMessage: () => Promise.resolve({ nonsense: true }) });
