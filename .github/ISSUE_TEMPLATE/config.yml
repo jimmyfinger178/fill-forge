@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Описание и частые вопросы
+    url: https://jimmyfinger178.github.io/fill-forge/
+    about: Возможности, таблица Free/Pro, цены, установка и FAQ на лендинге.
+  - name: Запрос лицензии
+    url: https://github.com/jimmyfinger178/fill-forge/issues/new?template=license.yml
+    about: Заявка на покупку Pro или Team — оплата и выдача ключа вручную.

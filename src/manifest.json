@@ -4,6 +4,7 @@
   "short_name": "FillForge",
   "version": "0.2.0",
   "description": "Заполняет веб-формы реалистичными тестовыми данными по клику. Всё локально: данные не покидают ваш компьютер.",
+  "homepage_url": "https://jimmyfinger178.github.io/fill-forge/",
   "minimum_chrome_version": "110",
   "icons": {
     "16": "icons/icon16.png",

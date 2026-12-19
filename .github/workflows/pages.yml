@@ -1,0 +1,65 @@
+name: Deploy landing page to GitHub Pages
+
+# Static site only: everything needed (HTML, CSS, local screenshots) lives in site/
+# and is published as-is. No external fonts, scripts or images are loaded.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Assemble static site
+        shell: bash
+        run: |
+          set -euo pipefail
+          SITE_DIR="_site"
+          rm -rf "$SITE_DIR"
+          mkdir -p "$SITE_DIR"
+          cp -R site/. "$SITE_DIR/"
+          # Fail the build if the landing page references external resources.
+          if grep -RInE '(src|href)="(https?:)?//' "$SITE_DIR" --include='*.html' --include='*.css' | grep -vE '<a |github\.com|github\.io' ; then
+            echo "Unexpected external resource in the landing page" >&2
+            exit 1
+          fi
+          if grep -RInE 'url\s*\(|@import' "$SITE_DIR" --include='*.css'; then
+            echo "CSS url()/@import is not allowed on the landing page" >&2
+            exit 1
+          fi
+          if grep -RInE '<script|style=' "$SITE_DIR" --include='*.html'; then
+            echo "Inline scripts/styles are not allowed on the landing page" >&2
+            exit 1
+          fi
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

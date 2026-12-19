@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FillForge — тестовые данные в веб-формы за один клик</title>
+    <meta name="description" content="FillForge — расширение для Chromium, которое заполняет веб-формы реалистичными тестовыми данными по клику. Ноль сети, минимальные разрешения, честный отчёт по каждому полю. Бесплатное ядро, Pro для команд." />
+    <meta name="theme-color" content="#4338ca" />
+    <meta property="og:title" content="FillForge — тестовые данные в веб-формы за один клик" />
+    <meta property="og:description" content="Заполняет формы реалистичными тестовыми данными по клику. Всё локально, без сети и телеметрии. Для QA и frontend-разработчиков." />
+    <meta property="og:type" content="website" />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Перейти к содержанию</a>
+
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="brand" href="#top" aria-label="FillForge — на главную">
+          <span class="logo" aria-hidden="true">F</span>
+          <span>FillForge</span>
+        </a>
+        <nav class="nav" aria-label="Разделы страницы">
+          <a href="#features">Возможности</a>
+          <a href="#screenshots">Скриншоты</a>
+          <a href="#pricing">Цены</a>
+          <a href="#install">Установка</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Расширение для Chromium · Manifest V3 · v0.3.0</p>
+            <h1>Тестовые данные в веб-формы за один клик</h1>
+            <p class="lead">
+              FillForge заполняет формы реалистичными вымышленными данными: связная персона, RU-документы с настоящими контрольными суммами, списки по смыслу, radio-группы и собственные правила для каждого поля. Всё работает локально — без сети, аккаунтов и телеметрии.
+            </p>
+            <div class="hero-actions">
+              <a class="btn primary" href="https://github.com/jimmyfinger178/fill-forge/releases/latest">Скачать из GitHub Releases</a>
+              <a class="btn ghost" href="#pricing">Бесплатно и Pro</a>
+            </div>
+            <ul class="hero-facts">
+              <li>Ноль сетевых запросов</li>
+              <li>Разрешения: только <code>activeTab</code>, <code>storage</code>, <code>scripting</code>, <code>contextMenus</code></li>
+              <li>Ядро под MIT, исходный код открыт</li>
+            </ul>
+          </div>
+          <figure class="hero-shot">
+            <img src="screenshots/demo-filled.png" width="1280" height="900" alt="Демо-страница FillForge после заполнения профилем «Валидный пользователь RU»" />
+            <figcaption>Демо-форма после заполнения. Скриншот сделан автоматически в e2e-тестах на реальном Chromium.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band" aria-label="Главные принципы">
+        <div class="wrap band-grid">
+          <div class="band-item">
+            <h2>Только запись</h2>
+            <p>FillForge не читает то, что вы или страница уже ввели в поля. Значения не попадают в отчёт, логи и оверлеи.</p>
+          </div>
+          <div class="band-item">
+            <h2>Формы не отправляются</h2>
+            <p>Никаких <code>submit()</code>, кликов по кнопкам «Отправить», ссылкам и CAPTCHA. Загрузка файлов пропускается.</p>
+          </div>
+          <div class="band-item">
+            <h2>Честный отчёт</h2>
+            <p>Каждое поле получает статус «Заполнено», «Пропущено» или «Неизвестно» с причиной на русском. Молчаливых пропусков нет.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <div class="wrap">
+          <h2 class="section-title">Возможности</h2>
+          <p class="section-lead">Бесплатное ядро — это полноценный инструмент, а не демо-версия. Pro добавляет командную работу с правилами и выгрузку отчётов.</p>
+          <div class="cards">
+            <article class="card">
+              <h3>Три профиля и единая персона</h3>
+              <p>«Валидный пользователь RU»: ФИО с отчеством, email на зарезервированных доменах, телефон, ИНН, СНИЛС, ОГРН, паспорт, карта Visa/MasterCard по алгоритму Луна, IBAN, SWIFT, водительское удостоверение, NINO и автомобиль с VIN и страховкой. «Валидный пользователь EN»: en-US персона с SSN, ABA routing, штатом и ZIP. «Edge-cases»: XSS/SQL-строки, эмодзи, строки до 5000 символов, битые контрольные суммы и несуществующие даты.</p>
+            </article>
+            <article class="card">
+              <h3>Воспроизводимость</h3>
+              <p>Один <code>seed</code> и профиль дают одну и ту же персону: имя на карте совпадает с ФИО, город — с индексом, а повтор пароля — с паролем. Поля не сдвигаются при добавлении соседних.</p>
+            </article>
+            <article class="card">
+              <h3>Списки по смыслу</h3>
+              <p>Нативные <code>&lt;select&gt;</code> и ARIA-combobox: страны, штаты, месяцы, дни, тип карты, пол, обращение. Подсказки-заглушки никогда не выбираются. Для строгих типов лучше честный <code>option_not_found</code>, чем случайный вариант.</p>
+            </article>
+            <article class="card">
+              <h3>Radio-группы</h3>
+              <p>Группа одноимённых radio в форме или области видимости — один кандидат в отчёте. Пол и обращение согласованы с персоной, остальные группы выбираются детерминированно. <code>disabled</code>-варианты не выбираются, запись — нативным сеттером без кликов.</p>
+            </article>
+            <article class="card">
+              <h3>Свои правила и picker</h3>
+              <p>Кнопка «Выбрать поле на странице» запускает на вкладке подсветку полей. Клик по полю открывает панель: подпись, генератор из каталога или фиксированное значение. Правило хранится для текущего домена, применяется после guards и до классификатора, может заполнить нераспознанное поле и не обходит CAPTCHA, скрытые и отключённые поля.</p>
+            </article>
+            <article class="card">
+              <h3>Наборы правил и экспорт отчёта <span class="pill pro">Pro</span></h3>
+              <p>Несколько именованных наборов правил на домен (например, «QA» и «Регресс»), переключение активного набора, импорт и экспорт наборов в JSON <code>fillforge.rules/v1</code> со строгой валидацией. Экспорт отчёта в JSON и CSV для баг-репорта — без значений полей и с защитой CSV от formula-injection.</p>
+            </article>
+            <article class="card">
+              <h3>Офлайн-лицензия</h3>
+              <p>Ключ <code>FF1-…</code> подписан ECDSA P-256 и проверяется через WebCrypto прямо в popup. Сеть не нужна. Доступны 14-дневный пробный период и публичный demo-ключ.</p>
+            </article>
+            <article class="card">
+              <h3>Минимальные разрешения</h3>
+              <p>Только <code>activeTab</code>, <code>storage</code>, <code>scripting</code>, <code>contextMenus</code>. Нет <code>host_permissions</code>, постоянных content-скриптов, <code>storage.sync</code> и внешних зависимостей в рантайме.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section alt" id="screenshots">
+        <div class="wrap">
+          <h2 class="section-title">Скриншоты</h2>
+          <p class="section-lead">Все изображения сделаны в e2e-тестах на офлайн демо-странице и сохранены в репозитории.</p>
+          <div class="shots">
+            <figure>
+              <img loading="lazy" src="screenshots/demo-before.png" width="1280" height="900" alt="Демо-страница до заполнения" />
+              <figcaption>Демо-страница до заполнения</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="screenshots/popup-confirm.png" width="420" height="760" alt="Карточка подтверждения домена в popup" />
+              <figcaption>Явное подтверждение нового домена</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="screenshots/popup-report.png" width="405" height="884" alt="Отчёт о заполнении в popup" />
+              <figcaption>Отчёт по каждому полю с причинами</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="screenshots/demo-payment-vehicle.png" width="1280" height="900" alt="Заполненные поля карты, документов и автомобиля" />
+              <figcaption>Карта, реквизиты, документы и автомобиль (RU)</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="screenshots/demo-en-profile.png" width="1280" height="900" alt="Английская форма, заполненная профилем EN" />
+              <figcaption>Профиль «Валидный пользователь EN»</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="screenshots/on-page-confirm.png" width="1280" height="900" alt="Панель подтверждения на странице из контекстного меню" />
+              <figcaption>Заполнение из контекстного меню</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="pricing">
+        <div class="wrap">
+          <h2 class="section-title">Бесплатно и Pro</h2>
+          <p class="section-lead">Цены за место на 12 месяцев. Оплата вручную: заявка → оплата → ключ от владельца.</p>
+          <div class="table-wrap">
+            <table class="compare">
+              <thead>
+                <tr>
+                  <th scope="col">Возможность</th>
+                  <th scope="col">Free</th>
+                  <th scope="col">Pro</th>
+                  <th scope="col">Team (5 мест)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Заполнение форм, 3 профиля, единая персона, seed</th>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr>
+                  <th scope="row">Radio-группы, семантический выбор списков, combobox</th>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr>
+                  <th scope="row">Пользовательские правила полей и picker на странице</th>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr>
+                  <th scope="row">Набор правил по умолчанию (без лимита правил)</th>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr>
+                  <th scope="row">Несколько именованных наборов правил на домен</th>
+                  <td class="no">Нет</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr>
+                  <th scope="row">Импорт и экспорт наборов <code>fillforge.rules/v1</code></th>
+                  <td class="no">Нет</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr>
+                  <th scope="row">Экспорт отчёта JSON / CSV</th>
+                  <td class="no">Нет</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr>
+                  <th scope="row">Офлайн-лицензия без сети и аккаунта</th>
+                  <td class="muted">—</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr class="price-row">
+                  <th scope="row">Цена</th>
+                  <td><strong>0 ₽</strong></td>
+                  <td><strong>1 990 ₽ / год</strong><br /><span class="muted">или $29 / год</span></td>
+                  <td><strong>6 990 ₽ / год</strong><br /><span class="muted">или $99 / год</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pricing-notes">
+            <div class="note">
+              <h3>Попробовать бесплатно</h3>
+              <p>Кнопка «Попробовать Pro — 14 дней» в popup открывает все Pro-функции один раз на профиль браузера. Есть и публичный <a href="#demo">demo-ключ</a> до 31.12.2030.</p>
+            </div>
+            <div class="note">
+              <h3>Как купить</h3>
+              <p>Создайте GitHub Issue «Запрос лицензии» — владелец пришлёт реквизиты: ЮKassa или Boosty для России, Gumroad или Lemon Squeezy для других стран. После оплаты ключ приходит лично.</p>
+              <a class="btn small primary" href="https://github.com/jimmyfinger178/fill-forge/issues/new?template=license.yml">Оставить заявку</a>
+            </div>
+            <div class="note" id="demo">
+              <h3>DEMO-ключ</h3>
+              <p>Для знакомства с Pro опубликован демо-ключ (до 31.12.2030). В интерфейсе он помечается «DEMO-лицензия» и не является коммерческой лицензией.</p>
+              <pre class="key" aria-label="Публичный demo-ключ">FF1-eyJ2IjoxLCJpZCI6ImRlbW8tMjAyNi1wdWJsaWMiLCJlZGl0aW9uIjoiZGVtbyIsIm5hbWUiOiJGaWxsRm9yZ2UgRGVtbyIsInNlYXRzIjoxLCJpYXQiOjE3OTc3MDgyNzUsImV4cCI6MTkyNDk5MTk5OX0.oCcy4BNyNBsi9vZMZfJLiexHNt3SyHRwMiTuGV9cJDCtmIn4HoKyWX2h-xUNpjr57y6PGZHI4d10DBf9BLnhBA</pre>
+            </div>
+          </div>
+
+          <p class="muted small">Почему такие цены и сравнение с Fake Filler и Fake Data — в <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/pricing.md">docs/pricing.md</a>. Возврат — 14 дней при технической проблеме, условия в <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/monetization.md">docs/monetization.md</a>.</p>
+        </div>
+      </section>
+
+      <section class="section alt" id="install">
+        <div class="wrap two-col">
+          <div>
+            <h2 class="section-title">Установка</h2>
+            <ol class="steps">
+              <li>Скачайте <code>fill-forge-0.3.0.zip</code> со страницы <a href="https://github.com/jimmyfinger178/fill-forge/releases/latest">GitHub Releases</a>.</li>
+              <li>Распакуйте архив в отдельную папку — внутри должен лежать <code>manifest.json</code>.</li>
+              <li>Откройте <code>chrome://extensions</code> (в Edge, Яндекс Браузере или другом Chromium — его страницу расширений).</li>
+              <li>Включите «Режим разработчика» и нажмите «Загрузить распакованное расширение», выберите папку с <code>manifest.json</code>.</li>
+              <li>Откройте страницу с формой, нажмите иконку FillForge, подтвердите домен и нажмите «Заполнить форму».</li>
+            </ol>
+            <p class="muted">Также доступна сборка из исходников: <code>npm ci &amp;&amp; npm run build</code> → папка <code>dist/</code>.</p>
+          </div>
+          <div>
+            <h2 class="section-title">Для преподавателя и студента</h2>
+            <p>Репозиторий удобно использовать как учебный пример безопасного браузерного расширения: изолированное DOM-free ядро, тестируемые генераторы, строгий аудит исходников и бандлов, e2e на реальном Chromium.</p>
+            <ul class="checklist">
+              <li>Бесплатный путь без оплаты: соберите расширение из исходников и запустите <code>npm run verify</code> и <code>npm run test:e2e</code>.</li>
+              <li>Pro-функции в учебных целях откройте кнопкой «Попробовать Pro — 14 дней» или <a href="#demo">публичным demo-ключом</a>.</li>
+              <li>Условия использования: ядро — MIT; исходники <code>src/pro/</code> — <code>LICENSE-PRO</code> (source-available для оценки и учёбы, коммерческое использование требует лицензии).</li>
+              <li>Документация: <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/architecture.md">архитектура</a>, <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/security.md">безопасность</a>, <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/limitations.md">ограничения</a>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="privacy">
+        <div class="wrap two-col">
+          <div>
+            <h2 class="section-title">Приватность</h2>
+            <p><strong>FillForge не собирает, не передаёт и не продаёт персональные данные.</strong> В расширении нет сетевых запросов, аналитики, рекламы, удалённых шрифтов и кода.</p>
+            <ul class="checklist">
+              <li>Настройки, правила полей, лицензия и последний отчёт (без значений полей) хранятся только в <code>chrome.storage.local</code>/<code>session</code> на вашем устройстве.</li>
+              <li><code>storage.sync</code> не используется — данные не уходят в аккаунт браузера.</li>
+              <li>Content-скрипт внедряется только по клику пользователя на активной вкладке; постоянных content-скриптов и <code>host_permissions</code> нет.</li>
+              <li>Фиксированные значения ваших правил хранятся локально и не попадают в отчёт, оверлеи и логи; при экспорте набора они входят в локальный файл.</li>
+              <li>CAPTCHA, файловые поля, кнопки отправки и ссылки не трогаются.</li>
+            </ul>
+            <p><a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/privacy.md">Полная политика конфиденциальности</a> · <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/PRIVACY.md">краткая версия для магазинов</a></p>
+          </div>
+          <div>
+            <h2 class="section-title">Кому подходит</h2>
+            <ul class="checklist">
+              <li><strong>QA-инженерам:</strong> регресс форм, валидации и вёрстки без ручного ввода; отчёт с причинами пропусков — в баг-репорт (Pro: JSON/CSV).</li>
+              <li><strong>Frontend-разработчикам:</strong> быстрая проверка форм, edge-cases и accessibility-атрибутов.</li>
+              <li><strong>Командам:</strong> общие наборы правил для конкретных сайтов, обмен через JSON-файл (Pro).</li>
+              <li><strong>Преподавателям и студентам:</strong> открытый код, тесты и аудит безопасности как учебный материал.</li>
+            </ul>
+            <p class="callout"><strong>Только тестовые данные.</strong> Все значения вымышленные. Номера карт проходят алгоритм Луна на тестовых BIN — никогда не используйте их для реальных платежей.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section alt" id="faq">
+        <div class="wrap">
+          <h2 class="section-title">Частые вопросы</h2>
+          <div class="faq">
+            <details>
+              <summary>Расширение отправляет мои данные в интернет?</summary>
+              <p>Нет. В коде нет <code>fetch</code>, <code>XMLHttpRequest</code>, <code>WebSocket</code>, <code>sendBeacon</code> и внешних URL. Манифест не запрашивает <code>host_permissions</code>. Это проверяется автоматическим аудитом <code>npm run check:security</code> на каждом коммите.</p>
+            </details>
+            <details>
+              <summary>FillForge может прочитать, что я ввёл в форму?</summary>
+              <p>Нет. Расширение только записывает значения нативными сеттерами и никогда не читает DOM-свойство <code>.value</code>; в тестах это проверяется подменой сеттеров на прототипах, а в аудите — сканером исходников.</p>
+            </details>
+            <details>
+              <summary>Формы отправляются или кнопки нажимаются?</summary>
+              <p>Нет. Запрещены <code>submit()</code>, <code>requestSubmit()</code>, клики по кнопкам «Отправить»/«Сбросить», ссылкам и CAPTCHA. Клик допускается только по виджетам (ARIA-combobox и опции списков) через <code>safeClick</code>. Radio-группы выбираются нативным сеттером <code>checked</code>.</p>
+            </details>
+            <details>
+              <summary>Что даёт Pro и сколько он стоит?</summary>
+              <p>Pro открывает несколько именованных наборов правил на домен, импорт и экспорт наборов <code>fillforge.rules/v1</code> и экспорт отчёта в JSON/CSV. Цена — 1 990 ₽ или $29 в год за место; Team на 5 мест — 6 990 ₽ или $99 в год. Ядро и набор правил по умолчанию (без лимита правил) бесплатны.</p>
+            </details>
+            <details>
+              <summary>Как попробовать Pro без оплаты?</summary>
+              <p>В popup нажмите «Попробовать Pro — 14 дней» или вставьте публичный <a href="#demo">demo-ключ</a> (действует до 31.12.2030 и помечается «DEMO-лицензия»). Триал локальный и одноразовый: дата старта не перезаписывается, но очистка данных расширения позволяет запустить его заново — это ограничение офлайн-механизма.</p>
+            </details>
+            <details>
+              <summary>Как проходит оплата и выдача ключа?</summary>
+              <p>Вы оставляете GitHub Issue по шаблону «Запрос лицензии». Владелец отвечает с реквизитами: ЮKassa или Boosty для России, Gumroad или Lemon Squeezy для других стран. После оплаты ключ <code>FF1-…</code> выпускается скриптом и отправляется вам лично. Обычно это занимает 1–2 рабочих дня.</p>
+            </details>
+            <details>
+              <summary>Можно ли вернуть деньги?</summary>
+              <p>Да, в течение 14 дней с момента оплаты, если Pro-функции не работают по вине расширения и проблему не удалось решить. Если ключ передан третьим лицам или использован для коммерческого распространения, возврат не производится. Подробности — в <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/monetization.md">docs/monetization.md</a>.</p>
+            </details>
+            <details>
+              <summary>Лицензия работает без интернета?</summary>
+              <p>Да. Ключ подписан ECDSA P-256 и проверяется локально через WebCrypto при активации и при каждом открытии popup. Сеть для проверки не используется. Ключ действует до даты, вшитой в его подписанный payload; удалённо отозвать ключ нельзя.</p>
+            </details>
+            <details>
+              <summary>Какие браузеры поддерживаются?</summary>
+              <p>Chrome 110+, Edge, Яндекс Браузер и другие Chromium-совместимые браузеры. Firefox и Safari не поддерживаются. Внутренние страницы браузера (<code>chrome://</code>, страницы магазинов, страницы входа Google) не скриптуются.</p>
+            </details>
+            <details>
+              <summary>Где купить и скачать?</summary>
+              <p>Сборка публикуется в <a href="https://github.com/jimmyfinger178/fill-forge/releases">GitHub Releases</a> и готовится к публикации в Chrome Web Store и Microsoft Edge Add-ons. Бесплатную версию с Pro-функциями по ключу можно собрать из исходников: <code>npm ci &amp;&amp; npm run build</code>.</p>
+            </details>
+            <details>
+              <summary>Это безопасно для реальных форм?</summary>
+              <p>Инструмент предназначен для тестовых форм и стендов. Данные вымышленные; номера карт используют тестовые BIN. На реальных продуктивных формах используйте его осознанно и только с разрешения владельца формы.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <div>
+          <p><strong>FillForge</strong> · v0.3.0 · <span class="muted">Только тестовые данные. Всё локально.</span></p>
+          <p class="muted small">Ядро — MIT · <code>src/pro/</code> — LICENSE-PRO (source-available).</p>
+        </div>
+        <nav class="footer-links" aria-label="Ссылки">
+          <a href="https://github.com/jimmyfinger178/fill-forge">GitHub</a>
+          <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/PRIVACY.md">Приватность</a>
+          <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/pricing.md">Цены</a>
+          <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/CHANGELOG.md">Изменения</a>
+          <a href="https://github.com/jimmyfinger178/fill-forge/issues/new?template=license.yml">Запросить лицензию</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

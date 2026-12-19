@@ -113,6 +113,17 @@ content script (src/content)  ◄──────────  ff:fill {origin
 
 **Коммерческая граница.** Ядро (`src/core`, `src/content`, `src/popup`, `src/platform`, `src/shared`) распространяется под MIT. Каталог `src/pro/` и выданные лицензионные ключи — под `LICENSE-PRO` (source-available: чтение, изучение и некоммерческая оценка разрешены; коммерческое использование требует действующей Pro/Team-лицензии). Это осознанное отклонение от первоначальной идеи «Pro в отдельном приватном репозитории»: публичный репозиторий упрощает аудит безопасности, а коммерческая защита обеспечивается лицензией и подписанными ключами, а не закрытостью исходников.
 
+### Коммерческая упаковка (вне бандла расширения)
+
+Следующие каталоги не входят в `dist/` и `release/*.zip`, не меняют разрешения и не исполняются в браузере:
+
+- `docs/monetization.md`, `docs/pricing.md` — модель open-core, цены, ручной процесс покупки, возвраты, риски.
+- `docs/privacy.md` и `PRIVACY.md` — политика конфиденциальности (полная и краткая для магазинов); `site/privacy.html` — HTML-версия для GitHub Pages.
+- `docs/store-submission.md`, `store-assets/` — тексты листинга RU/EN, single purpose, обоснование разрешений, иконки 16/32/48/128 (копии `public/icons/`), promo-плитка 440×280 (`scripts/make-promo.mjs`, `npm run promo`), скриншоты 1280×800.
+- `site/` — статический лендинг (`index.html`, `privacy.html`, `site.css`, локальные `screenshots/`): system-шрифты, ноль внешних ресурсов и инлайн-кода; проверяется сканером (`site:external-resource`, `site:missing-resource`, `network:css-resource`, `site:inline-code`). Деплой — `.github/workflows/pages.yml` (официальные `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages`).
+- `.github/ISSUE_TEMPLATE/license.yml` и `config.yml` — форма «Запрос лицензии» для ручной продажи.
+- `homepage_url` в `src/manifest.json` — публичная ссылка на лендинг; единственный URL в поставляемом манифесте, расширением не запрашивается (точечное исключение в сканере).
+
 ### Лицензия в popup
 
 - `src/popup/license-view.ts` — чистый view-model: состояния «Бесплатная версия», «Pro активен» (до даты, места, имя), «DEMO-лицензия», «Пробный период Pro» (осталось дней), «Срок лицензии истёк», «Лицензия недействительна», «Не удалось проверить ключ».

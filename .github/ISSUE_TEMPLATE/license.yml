@@ -1,0 +1,76 @@
+name: Запрос лицензии
+description: Заявка на покупку лицензии FillForge Pro или Team (оплата вручную, ключ выдаётся офлайн)
+title: "[Лицензия] Запрос на FillForge {Pro / Team}"
+labels:
+  - license-request
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за интерес к FillForge Pro! Заполните заявку — владелец ответит в этом issue с реквизитами для оплаты (ЮKassa/Boosty для России, Gumroad/Lemon Squeezy для остальных стран). После подтверждения оплаты ключ `FF1-…` будет выпущен и отправлен вам лично.
+
+        **Важно:** не указывайте здесь платёжные данные, паспортные данные, пароли и не публикуйте будущий ключ. Всё общение по оплате и отправке ключа — в этом issue (без чувствительных данных) или в личной переписке.
+  - type: dropdown
+    id: plan
+    attributes:
+      label: План
+      description: Состав планов и цены — в docs/pricing.md
+      options:
+        - Pro — 1 место (1 990 ₽ / $29 в год)
+        - Team — 5 мест (6 990 ₽ / $99 в год)
+    validations:
+      required: true
+  - type: dropdown
+    id: region
+    attributes:
+      label: Регион оплаты
+      description: От него зависит платёжная система
+      options:
+        - Россия (ЮKassa / Boosty, RUB)
+        - Другие страны (Gumroad / Lemon Squeezy, USD)
+    validations:
+      required: true
+  - type: input
+    id: license-name
+    attributes:
+      label: Имя для лицензии
+      description: Имя и фамилия или название команды — попадёт в ключ и будет показано в popup
+      placeholder: "Иван Петров / ООО «Ромашка», QA"
+    validations:
+      required: true
+      maxLength: 120
+  - type: input
+    id: contact
+    attributes:
+      label: Контакт для отправки ключа
+      description: Email или ник в Telegram — владелец свяжется с вами после оплаты
+      placeholder: "name@example.com или @username"
+    validations:
+      required: true
+  - type: dropdown
+    id: term
+    attributes:
+      label: Срок лицензии
+      options:
+        - 12 месяцев (по умолчанию)
+        - Другой срок (уточню в комментарии)
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Подтверждения
+      options:
+        - label: Я прочитал(а) условия лицензии LICENSE-PRO и политику конфиденциальности (PRIVACY.md)
+          required: true
+        - label: Я понимаю, что оплата и выдача ключа происходят вручную, а ключ проверяется офлайн и действует до даты, указанной в нём
+          required: true
+        - label: Я согласен(на) на обработку указанных здесь имени для лицензии и контакта только для выпуска и отправки ключа
+          required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Дополнительно (необязательно)
+      description: Например, сколько мест нужно сверх плана или вопрос по оплате. Без чувствительных данных.
+    validations:
+      required: false

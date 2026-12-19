@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Политика конфиденциальности — FillForge</title>
+    <meta name="description" content="FillForge не собирает, не передаёт и не продаёт персональные данные. Расширение работает полностью локально." />
+    <meta name="theme-color" content="#4338ca" />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="brand" href="index.html" aria-label="FillForge — на главную">
+          <span class="logo" aria-hidden="true">F</span>
+          <span>FillForge</span>
+        </a>
+        <nav class="nav" aria-label="Разделы страницы">
+          <a href="index.html#features">Возможности</a>
+          <a href="index.html#pricing">Цены</a>
+          <a href="index.html#faq">FAQ</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="section">
+      <div class="wrap prose">
+        <h1 class="section-title">Политика конфиденциальности FillForge</h1>
+        <p class="section-lead">Действует для FillForge 0.3.0. Дата последнего обновления: 20.12.2026.</p>
+
+        <h2>Коротко</h2>
+        <p><strong>FillForge не собирает, не передаёт и не продаёт персональные данные.</strong> Расширение не имеет сетевых разрешений и не делает сетевых запросов: ни аналитики, ни телеметрии, ни рекламы, ни удалённых шрифтов и изображений. Всё работает локально на устройстве пользователя.</p>
+
+        <h2>Какие данные обрабатываются и где хранятся</h2>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead>
+              <tr>
+                <th scope="col">Данные</th>
+                <th scope="col">Где хранятся</th>
+                <th scope="col">Зачем</th>
+                <th scope="col">Передаются ли куда-либо</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Настройки: профиль, <code>seed</code>, подтверждённые домены</th>
+                <td><code>chrome.storage.local</code></td>
+                <td>Сохранение выбора и явное согласие на домен</td>
+                <td class="yes">Нет</td>
+              </tr>
+              <tr>
+                <th scope="row">Пользовательские правила полей: ключ поля, необязательный селектор, подпись, режим, генератор или фиксированное значение, флаг включено</th>
+                <td><code>chrome.storage.local</code></td>
+                <td>Заполнение выбранных пользователем полей на конкретном домене</td>
+                <td class="yes">Нет</td>
+              </tr>
+              <tr>
+                <th scope="row">Именованные наборы правил и активный набор</th>
+                <td><code>chrome.storage.local</code></td>
+                <td>Несколько наборов правил на домен (Pro)</td>
+                <td class="yes">Нет</td>
+              </tr>
+              <tr>
+                <th scope="row">Лицензионный ключ <code>FF1-…</code> и дата старта пробного периода</th>
+                <td><code>chrome.storage.local</code></td>
+                <td>Офлайн-проверка лицензии и честный отсчёт триала</td>
+                <td class="yes">Нет</td>
+              </tr>
+              <tr>
+                <th scope="row">Последний отчёт: hostname, профиль, <code>seed</code>, время, счётчики, метаданные полей — без значений полей</th>
+                <td><code>chrome.storage.local</code> и <code>chrome.storage.session</code></td>
+                <td>Показ отчёта в popup и бейдж на иконке</td>
+                <td class="yes">Нет</td>
+              </tr>
+              <tr>
+                <th scope="row">Сгенерированные тестовые значения</th>
+                <td>Только поля открытой пользователем веб-страницы</td>
+                <td>Заполнение формы</td>
+                <td class="yes">Нет</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p><code>chrome.storage.sync</code> не используется. Синхронизация между устройствами отсутствует.</p>
+
+        <h2>Чего FillForge не делает</h2>
+        <ul class="checklist">
+          <li><strong>Не читает</strong> то, что пользователь или страница уже ввели в поля формы (write-only: значения только записываются).</li>
+          <li><strong>Не отправляет формы</strong>, не нажимает кнопки «Отправить»/«Сбросить» и ссылки, не трогает CAPTCHA и поля загрузки файлов.</li>
+          <li><strong>Не сохраняет значения полей в отчёт, <code>storage.session</code>, логи или оверлеи.</strong> Исключение — фиксированные значения пользовательских правил: они хранятся в <code>chrome.storage.local</code> на устройстве пользователя и пишутся только в выбранные им поля. При экспорте набора правил (Pro) они входят в локальный файл, который сохраняет пользователь.</li>
+          <li><strong>Не использует</strong> <code>fetch</code>, <code>XMLHttpRequest</code>, <code>WebSocket</code>, <code>sendBeacon</code>, внешние URL, шрифты и изображения, <code>eval</code>, <code>new Function</code>, <code>innerHTML</code>.</li>
+          <li><strong>Не содержит</strong> сторонней аналитики, рекламных модулей, удалённого кода и runtime-зависимостей.</li>
+          <li><strong>Не запрашивает</strong> <code>host_permissions</code>, постоянные content-скрипты, доступ к вкладкам, истории, закладкам, cookie или загрузкам. Content-скрипт внедряется по явному клику пользователя на активной вкладке (<code>activeTab</code>).</li>
+        </ul>
+
+        <h2>Разрешения и их назначение</h2>
+        <ul class="checklist">
+          <li><code>activeTab</code> — временный доступ к активной вкладке после клика по иконке или пункту контекстного меню.</li>
+          <li><code>scripting</code> — внедрение content-скрипта по требованию.</li>
+          <li><code>storage</code> — локальное хранение настроек, правил, лицензии и отчёта (без значений полей).</li>
+          <li><code>contextMenus</code> — пункт меню «Заполнить форму тестовыми данными (FillForge)».</li>
+        </ul>
+
+        <h2>Лицензионный ключ и пробный период</h2>
+        <ul class="checklist">
+          <li>Ключ <code>FF1-…</code> проверяется <strong>офлайн</strong> через WebCrypto (ECDSA P-256 + SHA-256) со встроенным публичным ключом. Ни ключ, ни идентификатор устройства, ни статистика использования никуда не отправляются.</li>
+          <li>Приватный ключ подписи хранится только у владельца продукта и отсутствует в репозитории и сборке.</li>
+          <li>Пробный период локальный: дата старта хранится в <code>chrome.storage.local</code> и не перезаписывается расширением. Очистка данных расширения сбрасывает её — это ограничение локального механизма, а не сбор данных.</li>
+          <li>При покупке лицензии (вручную через GitHub Issue) имя для лицензии и контакт, добровольно указанные покупателем, используются только для выпуска и отправки ключа и не публикуются. Не указывайте в Issue платёжные или паспортные данные.</li>
+        </ul>
+
+        <h2>Экспорт файлов</h2>
+        <p>Экспорт набора правил и экспорт отчёта JSON/CSV (Pro) формируются локально в браузере пользователя и сохраняются средствами браузера. Файлы никуда не загружаются. В отчёт не попадают значения полей, CSV защищён от formula-injection. Куда сохранять и кому передавать экспортированные файлы, решает пользователь; файл набора правил может содержать фиксированные значения, заданные пользователем.</p>
+
+        <h2>Дети</h2>
+        <p>Расширение не предназначено для детей и не собирает данные о них.</p>
+
+        <h2>Изменения политики и контакты</h2>
+        <p>Актуальная версия политики находится в репозитории: <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/PRIVACY.md">PRIVACY.md</a> (краткая версия для магазинов) и <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/privacy.md">docs/privacy.md</a> (полная). Вопросы о приватности и запросы по лицензиям — через <a href="https://github.com/jimmyfinger178/fill-forge/issues">GitHub Issues</a> репозитория. Не публикуйте в issue личные данные и действующие ключи.</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <div>
+          <p><strong>FillForge</strong> · v0.3.0 · <span class="muted">Только тестовые данные. Всё локально.</span></p>
+        </div>
+        <nav class="footer-links" aria-label="Ссылки">
+          <a href="index.html">Главная</a>
+          <a href="https://github.com/jimmyfinger178/fill-forge">GitHub</a>
+          <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/pricing.md">Цены</a>
+          <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/CHANGELOG.md">Изменения</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

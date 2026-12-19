@@ -1,6 +1,7 @@
 // Security audit of the shipped code. Run: npm run check:security
 // Checks source files and built bundle for forbidden APIs/patterns and validates the manifest.
 import { readdir, readFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -172,12 +173,15 @@ async function main() {
       if ((rel.startsWith('src/content/') || rel.startsWith('src/core/')) && !RULE_MODEL_FILES.has(rel)) {
         checkValueReads(rel, source);
       }
-      // URL literals are allowed only in generator data (they are generated values, never fetched).
+      // URL literals are allowed only in generator data (they are generated values, never fetched)
+      // and in the manifest's public homepage_url (a clickable store/homepage link, never fetched).
+      const isHomepageUrl = (index) => rel === 'src/manifest.json' && /"homepage_url"\s*:\s*"[^"]*$/.test(code.slice(Math.max(0, index - 60), index));
       if (!rel.startsWith('src/core/generators/')) {
         const code = stripComments(source);
         const urlRe = /https?:\/\//g;
         let m;
         while ((m = urlRe.exec(code)) !== null) {
+          if (isHomepageUrl(m.index)) continue;
           violations.push({ file: rel, line: lineOf(code, m.index), rule: 'network:url-literal', excerpt: code.slice(m.index, m.index + 40) });
         }
       }
@@ -217,8 +221,11 @@ async function main() {
   for (const file of webFiles) {
     const rel = toPosix(relative(root, file));
     const source = await readFile(file, 'utf8');
-    if (/https?:\/\//i.test(source)) {
-      violations.push({ file: rel, line: lineOf(source, source.search(/https?:\/\//i)), rule: 'network:external-url', excerpt: source.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? '' });
+    // The manifest's homepage_url is a public link shown in the browser UI; it is never fetched
+    // by the extension. Strip that single string before the external-URL scan.
+    const scanned = rel.endsWith('manifest.json') ? source.replace(/("homepage_url"\s*:\s*")[^"]*(")/g, '$1$2') : source;
+    if (/https?:\/\//i.test(scanned)) {
+      violations.push({ file: rel, line: lineOf(scanned, scanned.search(/https?:\/\//i)), rule: 'network:external-url', excerpt: scanned.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? '' });
     }
     if (/\son[a-z]+\s*=/i.test(source) && rel.endsWith('.html')) {
       violations.push({ file: rel, line: 1, rule: 'dom:inline-handler', excerpt: 'inline event handler' });
@@ -238,6 +245,45 @@ async function main() {
         if (!isLocalStylesheet) {
           violations.push({ file: rel, line: lineOf(source, linkMatch.index), rule: 'network:html-link', excerpt: tag.slice(0, 80) });
         }
+      }
+    }
+  }
+
+  // ---- Landing page audit (site/) ----
+  // The landing page is published on GitHub Pages: it must not load any external resources
+  // (no remote fonts, scripts, images or CSS @import/url()). Links (<a href>) are allowed.
+  const siteFiles = await walk(join(root, 'site'), (f) => f.endsWith('.html') || f.endsWith('.css'));
+  for (const file of siteFiles) {
+    const rel = toPosix(relative(root, file));
+    const source = await readFile(file, 'utf8').catch(() => null);
+    if (source === null) continue;
+    if (/\son[a-z]+\s*=/i.test(source) && rel.endsWith('.html')) {
+      violations.push({ file: rel, line: 1, rule: 'dom:inline-handler', excerpt: 'inline event handler' });
+    }
+    if (rel.endsWith('.css') && (/@import\b/i.test(source) || /\burl\s*\(/i.test(source))) {
+      violations.push({ file: rel, line: 1, rule: 'network:css-resource', excerpt: '@import/url() in css' });
+    }
+    if (rel.endsWith('.html')) {
+      const tagRe = /<(?:img|script|iframe|source|video|audio|embed|object|link)\b[^>]*>/gi;
+      let tagMatch;
+      while ((tagMatch = tagRe.exec(source)) !== null) {
+        const tag = tagMatch[0];
+        if (/^<iframe/i.test(tag)) {
+          violations.push({ file: rel, line: lineOf(source, tagMatch.index), rule: 'site:iframe', excerpt: tag.slice(0, 80) });
+        }
+        for (const ref of tag.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/gi)) {
+          const target = ref[1] ?? '';
+          if (target.startsWith('#')) continue;
+          if (/^(?:https?:)?\/\//i.test(target) || /^(?:data|javascript|blob):/i.test(target)) {
+            violations.push({ file: rel, line: lineOf(source, tagMatch.index), rule: 'site:external-resource', excerpt: tag.slice(0, 80) });
+          } else if (!existsSync(join(root, rel, '..', target.split(/[?#]/)[0]))) {
+            violations.push({ file: rel, line: lineOf(source, tagMatch.index), rule: 'site:missing-resource', excerpt: tag.slice(0, 80) });
+          }
+        }
+      }
+      // Inline <script> or style attributes would require 'unsafe-inline' in the Pages CSP.
+      if (/<script\b(?![^>]*\bsrc=)/i.test(source) || /\sstyle\s*=/i.test(source)) {
+        violations.push({ file: rel, line: 1, rule: 'site:inline-code', excerpt: 'inline script or style attribute' });
       }
     }
   }
