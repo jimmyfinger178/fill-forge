@@ -4,6 +4,7 @@ import { verifyLicenseKey } from '../src/pro/license';
 import { fixturePayload, signWithFixtureKey, TEST_PUBLIC_KEY_SPKI_BASE64 } from './fixtures/license/fixture';
 import { installChromeMock, removeChromeMock } from './helpers/chrome';
 import type { FillReport } from '../src/shared/result';
+import type { DownloadEnv } from '../src/pro/report-export';
 
 function report(overrides: Partial<FillReport> = {}): FillReport {
   return {
@@ -492,7 +493,8 @@ describe('popup: license, demo key and trial', () => {
     const proKey = fixtureKey({ edition: 'pro', name: 'Иван Петров', seats: 1 });
     typeKey(root, `  ${proKey}  `);
     (buttonByTestId(root, 'license-activate') as HTMLButtonElement).click();
-    await flush();
+    // WebCrypto verification is asynchronous: wait for the outcome instead of a fixed number of ticks.
+    await vi.waitFor(() => expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Pro активен'));
 
     const saved = mock.local.data['fillforge:settings'] as { license: { key: string; edition: string; exp: number; payload: { name: string } } | null };
     expect(saved.license?.key).toBe(proKey);
@@ -509,9 +511,8 @@ describe('popup: license, demo key and trial', () => {
     expect(buttonByTestId(root, 'trial-start')).not.toBeNull();
 
     (buttonByTestId(root, 'license-remove') as HTMLButtonElement).click();
-    await flush();
+    await vi.waitFor(() => expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Бесплатно'));
     expect((mock.local.data['fillforge:settings'] as { license: unknown }).license).toBeNull();
-    expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Бесплатно');
   });
 
   it('recognises the public demo key and marks it as DEMO-лицензия', async () => {
@@ -553,8 +554,7 @@ describe('popup: license, demo key and trial', () => {
 
     typeKey(root, 'not-a-key');
     (buttonByTestId(root, 'license-activate') as HTMLButtonElement).click();
-    await flush();
-    expect(root.querySelector('[data-testid="license-message"]')?.textContent ?? '').toContain('Ключ недействителен');
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="license-message"]')?.textContent ?? '').toContain('Ключ недействителен'));
     expect((mock.local.data['fillforge:settings'] as { license: unknown } | undefined)?.license ?? null).toBeNull();
     expect(mock.calls.sendMessage).toHaveLength(0);
   });
@@ -563,8 +563,7 @@ describe('popup: license, demo key and trial', () => {
     const { root, mock } = await openPopup();
     typeKey(root, fixtureKey({ exp: NOW_S - 10, iat: NOW_S - 1000 }));
     (buttonByTestId(root, 'license-activate') as HTMLButtonElement).click();
-    await flush();
-    expect(root.querySelector('[data-testid="license-message"]')?.textContent ?? '').toContain('Срок действия ключа истёк');
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="license-message"]')?.textContent ?? '').toContain('Срок действия ключа истёк'));
     expect((mock.local.data['fillforge:settings'] as { license?: unknown } | undefined)?.license ?? null).toBeNull();
   });
 
@@ -608,5 +607,378 @@ describe('popup: license, demo key and trial', () => {
     expect(root.querySelector('[data-testid="error"]')).toBeNull();
     expect(buttonByTestId(root, 'license-chip')?.textContent).toBe('Бесплатно');
     expect(buttonByTestId(root, 'fill')).not.toBeNull();
+  });
+});
+
+describe('popup: rule sets, import/export and report export (Pro gates)', () => {
+  const NOW_MS = 1_800_000_000_000;
+  const NOW_S = Math.floor(NOW_MS / 1000);
+  const fixedRule = (fieldKey: string, value: string, label = `Поле ${fieldKey}`) => ({ fieldKey, label, mode: 'fixed', value, enabled: true });
+  const fixtureVerify = (key: string, nowMs: number) => verifyLicenseKey(key, nowMs, TEST_PUBLIC_KEY_SPKI_BASE64);
+  const proLicense = () => {
+    const key = signWithFixtureKey(fixturePayload({ iat: NOW_S - 100, exp: NOW_S + 365 * 86_400 }));
+    const payload = { v: 1, id: 'test-lic-1', edition: 'pro', name: 'QA', seats: 1, iat: NOW_S - 100, exp: NOW_S + 365 * 86_400 };
+    return { key, edition: 'pro', exp: payload.exp, payload };
+  };
+  const settingsWith = (extra: Record<string, unknown> = {}) => ({
+    schemaVersion: 3, profileId: 'ru-valid', seed: 'seed', confirmedDomains: { 'example.test': 1 },
+    rules: { 'example.test': [fixedRule('d:email', 'secret-default@example.test', 'Рабочий email')] },
+    ...extra,
+  });
+
+  /** Captures local downloads (Blob content, filename, URL revoke) without touching the network. */
+  function captureDownloads() {
+    const blobs: Blob[] = [];
+    const anchors: { download: string; href: string }[] = [];
+    const revoked: string[] = [];
+    let counter = 0;
+    const originalCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+      const el = originalCreateElement(tag);
+      if (tag === 'a') {
+        (el as HTMLAnchorElement).click = () => {
+          const anchor = el as HTMLAnchorElement;
+          anchors.push({ download: anchor.download, href: anchor.href });
+        };
+      }
+      return el;
+    }) as typeof document.createElement);
+    return {
+      blobs,
+      anchors,
+      revoked,
+      env: {
+        createObjectURL: (blob: Blob) => {
+          blobs.push(blob);
+          counter += 1;
+          return `blob:test/${counter}`;
+        },
+        revokeObjectURL: (url: string) => {
+          revoked.push(url);
+        },
+      },
+      async texts(): Promise<string[]> {
+        return Promise.all(blobs.map((blob) => new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result ?? ''));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsText(blob);
+        })));
+      },
+    };
+  }
+
+  async function openPopup(local: Record<string, unknown>, env?: DownloadEnv) {
+    const mock = installChromeMock({ local, tabs: [{ id: 5, url: 'https://example.test/form' }] });
+    const root = mountRoot();
+    const controller = createPopupController(root, { now: () => NOW_MS, verifyKey: fixtureVerify, ...(env ? { downloadEnv: env } : {}) });
+    await controller.refresh();
+    (buttonByTestId(root, 'toggle-rules') as HTMLButtonElement).click();
+    await flush();
+    return { mock, root, controller };
+  }
+
+  function setInput(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  it('free: shows one default set without a rule limit, no create/import/export; Pro actions show a readable message', async () => {
+    const { root, mock } = await openPopup({ 'fillforge:settings': settingsWith() });
+    expect(buttonByTestId(root, 'sets-chip')?.textContent).toBe('Бесплатно: 1 набор');
+    expect(root.querySelector('[data-testid="set-list"]')?.textContent ?? '').toContain('Набор по умолчанию');
+    expect(root.querySelector('[data-testid="sets-free-note"]')?.textContent ?? '').toContain('Pro');
+    expect(buttonByTestId(root, 'set-create')).toBeNull();
+    expect(buttonByTestId(root, 'set-name-input')).toBeNull();
+    expect(buttonByTestId(root, 'export-rules')?.textContent).toBe('Экспорт набора · Pro');
+    // Free core still lists and toggles rules of the default set.
+    expect(root.querySelectorAll('[data-testid="rule-item"]')).toHaveLength(1);
+    expect(root.textContent ?? '').not.toContain('secret-default@example.test');
+
+    // Export without Pro: no download, readable gate message.
+    (buttonByTestId(root, 'export-rules') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('Доступно в Pro');
+    expect(mock.local.data['fillforge:settings']).toMatchObject({ schemaVersion: 3 });
+
+    // Import panel can be opened, but importing without Pro is rejected without touching storage.
+    (buttonByTestId(root, 'toggle-import') as HTMLButtonElement).click();
+    await flush();
+    const before = JSON.stringify(mock.local.data['fillforge:settings']);
+    setInput(root.querySelector('[data-testid="import-input"]') as HTMLTextAreaElement, JSON.stringify({ format: 'fillforge.rules/v1', ruleSet: { id: 'qa', name: 'QA', rules: [] } }));
+    (buttonByTestId(root, 'import-rules') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('Доступно в Pro');
+    expect(JSON.stringify(mock.local.data['fillforge:settings'])).toBe(before);
+  });
+
+  it('free: report export buttons are marked Pro and explain the gate without downloading', async () => {
+    const downloads = captureDownloads();
+    const report: FillReport = {
+      version: 1, hostname: 'example.test', profileId: 'ru-valid', profileTitle: 'Валидный пользователь RU', seed: 'seed',
+      startedAt: 1_700_000_000_000, durationMs: 10, counts: { filled: 1, skipped: 0, unknown: 0 },
+      fields: [{ fieldKey: '0:email', label: 'Email', dataType: 'email', status: 'filled', reason: 'ok', frame: 'top' }],
+      indicatorShown: true,
+    };
+    const { root } = await openPopup({ 'fillforge:settings': settingsWith(), 'fillforge:lastReport': report }, downloads.env);
+    expect(buttonByTestId(root, 'export-report-json')?.textContent).toBe('Экспорт JSON · Pro');
+    expect(buttonByTestId(root, 'export-report-csv')?.textContent).toBe('Экспорт CSV · Pro');
+    (buttonByTestId(root, 'export-report-json') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="report-message"]')?.textContent ?? '').toContain('Доступно в Pro');
+    expect(downloads.blobs).toHaveLength(0);
+    expect(downloads.anchors).toHaveLength(0);
+  });
+
+  it('Pro: creates, renames, duplicates, switches and deletes named rule sets for the current domain', async () => {
+    const { root, mock } = await openPopup({ 'fillforge:settings': settingsWith({ license: proLicense() }) });
+    expect(buttonByTestId(root, 'sets-chip')?.textContent).toBe('Pro');
+    expect(buttonByTestId(root, 'export-rules')?.textContent).toBe('Экспорт набора');
+
+    // Create a named set: it becomes active, rules of the default set are not lost.
+    setInput(root.querySelector('[data-testid="set-name-input"]') as HTMLInputElement, '  QA   форма  ');
+    (buttonByTestId(root, 'set-create') as HTMLButtonElement).click();
+    await flush();
+    let saved = mock.local.data['fillforge:settings'] as { rules: Record<string, { fieldKey: string }[]>; ruleSets: Record<string, { id: string; name: string; rules: unknown[] }[]>; activeSetId: Record<string, string> };
+    expect(saved.ruleSets['example.test']).toHaveLength(1);
+    const qaId = saved.ruleSets['example.test']![0]!.id;
+    expect(qaId).toMatch(/^set-[a-z0-9]+-[a-z0-9]+$/);
+    expect(saved.ruleSets['example.test']![0]!.name).toBe('QA форма');
+    expect(saved.activeSetId['example.test']).toBe(qaId);
+    expect(saved.rules['example.test']).toHaveLength(1);
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('QA форма');
+    // The new set is empty, so the rule list is empty while the default set still has its rule.
+    expect(root.querySelectorAll('[data-testid="rule-item"]')).toHaveLength(0);
+    const setItems = Array.from(root.querySelectorAll('[data-testid="set-item"]'));
+    expect(setItems).toHaveLength(2);
+    expect(setItems[0]?.textContent ?? '').toContain('правил: 1');
+    expect(setItems[1]?.textContent ?? '').toContain('активен');
+
+    // A duplicate name is rejected.
+    setInput(root.querySelector('[data-testid="set-name-input"]') as HTMLInputElement, 'qa форма');
+    (buttonByTestId(root, 'set-create') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('уже есть');
+    expect((mock.local.data['fillforge:settings'] as typeof saved).ruleSets['example.test']).toHaveLength(1);
+
+    // Rename inline.
+    (root.querySelector('[data-testid="set-rename"]') as HTMLButtonElement).click();
+    await flush();
+    const renameInput = root.querySelector('[data-testid="set-rename-input"]') as HTMLInputElement;
+    expect(renameInput.value).toBe('QA форма');
+    setInput(renameInput, 'Регресс');
+    (buttonByTestId(root, 'set-rename-save') as HTMLButtonElement).click();
+    await flush();
+    saved = mock.local.data['fillforge:settings'] as typeof saved;
+    expect(saved.ruleSets['example.test']![0]!.name).toBe('Регресс');
+    expect(root.querySelector('[data-testid="set-list"]')?.textContent ?? '').toContain('Регресс');
+
+    // Duplicate copies the rules under a new id and name.
+    (root.querySelector('[data-testid="set-duplicate"]') as HTMLButtonElement).click();
+    await flush();
+    saved = mock.local.data['fillforge:settings'] as typeof saved;
+    expect(saved.ruleSets['example.test']).toHaveLength(2);
+    expect(saved.ruleSets['example.test']![1]!.name).toBe('Регресс — копия');
+
+    // Switch back to the default set: its rule is listed again.
+    const radios = Array.from(root.querySelectorAll('[data-testid="set-select"]')) as HTMLInputElement[];
+    radios[0]!.click();
+    await flush();
+    saved = mock.local.data['fillforge:settings'] as typeof saved;
+    expect(saved.activeSetId['example.test']).toBeUndefined();
+    expect(root.querySelectorAll('[data-testid="rule-item"]')).toHaveLength(1);
+    expect(root.textContent ?? '').toContain('Рабочий email');
+
+    // Delete a named set.
+    const deletes = Array.from(root.querySelectorAll('[data-testid="set-delete"]')) as HTMLButtonElement[];
+    deletes[1]?.click();
+    await flush();
+    saved = mock.local.data['fillforge:settings'] as typeof saved;
+    expect(saved.ruleSets['example.test']).toHaveLength(1);
+    expect(saved.ruleSets['example.test']![0]!.name).toBe('Регресс');
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('удалён');
+  });
+
+  it('trial also unlocks Pro actions; after the trial expires they are gated again', async () => {
+    const active = await openPopup({ 'fillforge:settings': settingsWith({ trialStartedAt: NOW_MS - 86_400_000 }) });
+    expect(buttonByTestId(active.root, 'sets-chip')?.textContent).toBe('Pro');
+    expect(buttonByTestId(active.root, 'set-create')).not.toBeNull();
+    expect(buttonByTestId(active.root, 'export-rules')?.textContent).toBe('Экспорт набора');
+    // The gate message disappears once the trial unlocks Pro actions.
+    (buttonByTestId(active.root, 'toggle-import') as HTMLButtonElement).click();
+    await flush();
+    setInput(active.root.querySelector('[data-testid="import-input"]') as HTMLTextAreaElement, 'nope');
+    (buttonByTestId(active.root, 'import-rules') as HTMLButtonElement).click();
+    await flush();
+    expect(active.root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('Не удалось разобрать JSON');
+
+    const expired = await openPopup({ 'fillforge:settings': settingsWith({ trialStartedAt: NOW_MS - 20 * 86_400_000 }) });
+    expect(buttonByTestId(expired.root, 'sets-chip')?.textContent).toBe('Бесплатно: 1 набор');
+    expect(buttonByTestId(expired.root, 'set-create')).toBeNull();
+  });
+
+  it('a stored named set from a lapsed Pro period stays visible but cannot be modified or activated for free', async () => {
+    const { root, mock } = await openPopup({
+      'fillforge:settings': settingsWith({
+        ruleSets: { 'example.test': [{ id: 'qa', name: 'QA', rules: [fixedRule('d:qa', 'qa-secret')] }] },
+      }),
+    });
+    expect(root.querySelectorAll('[data-testid="set-item"]')).toHaveLength(2);
+    expect(root.querySelector('[data-testid="sets-pro-hint"]')?.textContent ?? '').toContain('Доступно в Pro');
+    const radios = Array.from(root.querySelectorAll('[data-testid="set-select"]')) as HTMLInputElement[];
+    radios[1]!.click();
+    await flush();
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('Доступно в Pro');
+    expect((mock.local.data['fillforge:settings'] as { activeSetId?: Record<string, string> }).activeSetId?.['example.test']).toBeUndefined();
+    // The fixed value of the named set never appears as text.
+    expect(root.textContent ?? '').not.toContain('qa-secret');
+    (root.querySelector('[data-testid="set-delete"]') as HTMLButtonElement).click();
+    await flush();
+    expect((mock.local.data['fillforge:settings'] as { ruleSets?: Record<string, unknown[]> }).ruleSets?.['example.test']).toHaveLength(1);
+  });
+
+  it('Pro: exports the active rule set as fillforge.rules/v1 JSON and imports it back with merge/replace', async () => {
+    const downloads = captureDownloads();
+    const { root, mock } = await openPopup({ 'fillforge:settings': settingsWith({ license: proLicense() }) }, downloads.env);
+
+    // Export the default set.
+    (buttonByTestId(root, 'export-rules') as HTMLButtonElement).click();
+    await flush();
+    expect(downloads.blobs).toHaveLength(1);
+    expect(downloads.anchors).toHaveLength(1);
+    expect(downloads.anchors[0]?.href).toBe('blob:test/1');
+    expect(downloads.anchors[0]?.download).toMatch(/^fillforge-rules-example\.test-default-\d{8}-\d{6}\.json$/);
+    expect(downloads.revoked).toEqual(['blob:test/1']);
+    const exportedText = (await downloads.texts())[0] ?? '';
+    const exported = JSON.parse(exportedText) as { format: string; hostname: string; ruleSet: { id: string; name: string; rules: { fieldKey: string; value: string }[] } };
+    expect(exported.format).toBe('fillforge.rules/v1');
+    expect(exported.hostname).toBe('example.test');
+    expect(exported.ruleSet.id).toBe('default');
+    expect(exported.ruleSet.rules).toEqual([fixedRule('d:email', 'secret-default@example.test', 'Рабочий email')]);
+    // The exported file content (with the user's own fixed value) is never rendered as text in the popup.
+    expect(root.textContent ?? '').not.toContain('secret-default@example.test');
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('Файл набора');
+
+    // Open the import panel and paste a valid named set.
+    (buttonByTestId(root, 'toggle-import') as HTMLButtonElement).click();
+    await flush();
+    const incoming = {
+      format: 'fillforge.rules/v1',
+      exportedAt: NOW_MS,
+      hostname: 'example.test',
+      ruleSet: {
+        id: 'qa',
+        name: 'QA-импорт',
+        rules: [
+          { fieldKey: 'd:email', label: 'Email из файла', mode: 'fixed', value: 'imported@example.test', enabled: true, evil: '<script>' },
+          { fieldKey: 'd:phone', label: 'Телефон', mode: 'generator', generatorId: 'ru:phone', enabled: false },
+        ],
+      },
+    };
+    const textarea = root.querySelector('[data-testid="import-input"]') as HTMLTextAreaElement;
+    setInput(textarea, JSON.stringify(incoming));
+    expect((root.querySelector('[data-testid="import-mode-merge"]') as HTMLInputElement).checked).toBe(true);
+    (buttonByTestId(root, 'import-rules') as HTMLButtonElement).click();
+    await flush();
+    let saved = mock.local.data['fillforge:settings'] as { ruleSets: Record<string, { id: string; name: string; rules: { fieldKey: string; value?: string; evil?: unknown }[] }[]>; activeSetId: Record<string, string>; rules: Record<string, unknown[]> };
+    expect(saved.ruleSets['example.test']).toHaveLength(1);
+    expect(saved.ruleSets['example.test']![0]!.rules.map((r) => r.fieldKey)).toEqual(['d:email', 'd:phone']);
+    expect(saved.ruleSets['example.test']![0]!.rules[0]!.value).toBe('imported@example.test');
+    expect(saved.ruleSets['example.test']![0]!.rules[0]).not.toHaveProperty('evil');
+    expect(saved.activeSetId['example.test']).toBe('qa');
+    expect(saved.rules['example.test']).toHaveLength(1);
+    const message = root.querySelector('[data-testid="rules-message"]')?.textContent ?? '';
+    expect(message).toContain('Импорт выполнен');
+    expect(message).toContain('QA-импорт');
+    expect(message).not.toContain('imported@example.test');
+    expect(root.querySelectorAll('[data-testid="rule-item"]')).toHaveLength(2);
+    expect(root.textContent ?? '').not.toContain('imported@example.test');
+    expect((root.querySelector('[data-testid="import-input"]') as HTMLTextAreaElement).value).toBe('');
+
+    // A conflicting import: replace discards the old rules of the same set.
+    setInput(root.querySelector('[data-testid="import-input"]') as HTMLTextAreaElement, JSON.stringify({ ...incoming, ruleSet: { id: 'qa', name: 'QA-импорт', rules: [fixedRule('d:only', 'only-secret')] } }));
+    (root.querySelector('[data-testid="import-mode-replace"]') as HTMLInputElement).click();
+    await flush();
+    expect((root.querySelector('[data-testid="import-mode-replace"]') as HTMLInputElement).checked).toBe(true);
+    (buttonByTestId(root, 'import-rules') as HTMLButtonElement).click();
+    await flush();
+    saved = mock.local.data['fillforge:settings'] as typeof saved;
+    expect(saved.ruleSets['example.test']).toHaveLength(1);
+    expect(saved.ruleSets['example.test']![0]!.rules.map((r) => r.fieldKey)).toEqual(['d:only']);
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('заменён');
+    expect(root.textContent ?? '').not.toContain('only-secret');
+
+    // Merge with a conflict keeps existing rules and adds new ones.
+    setInput(root.querySelector('[data-testid="import-input"]') as HTMLTextAreaElement, JSON.stringify({ ...incoming, ruleSet: { id: 'qa', name: 'QA-импорт', rules: [fixedRule('d:extra', 'extra-secret')] } }));
+    (root.querySelector('[data-testid="import-mode-merge"]') as HTMLInputElement).click();
+    await flush();
+    (buttonByTestId(root, 'import-rules') as HTMLButtonElement).click();
+    await flush();
+    saved = mock.local.data['fillforge:settings'] as typeof saved;
+    expect(saved.ruleSets['example.test']![0]!.rules.map((r) => r.fieldKey)).toEqual(['d:only', 'd:extra']);
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('объединены');
+  });
+
+  it('Pro: an invalid import shows a readable error, stores nothing and never echoes values', async () => {
+    const { root, mock } = await openPopup({ 'fillforge:settings': settingsWith({ license: proLicense() }) });
+    (buttonByTestId(root, 'toggle-import') as HTMLButtonElement).click();
+    await flush();
+    const before = JSON.stringify(mock.local.data['fillforge:settings']);
+    const textarea = root.querySelector('[data-testid="import-input"]') as HTMLTextAreaElement;
+
+    setInput(textarea, 'not json');
+    (buttonByTestId(root, 'import-rules') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('Не удалось разобрать JSON');
+
+    const secret = 'secret-that-must-not-be-echoed';
+    setInput(textarea, JSON.stringify({ format: 'fillforge.rules/v1', ruleSet: { id: 'qa', name: 'QA', rules: [{ fieldKey: 'd:x', label: 'X', mode: 'fixed', value: secret + 'x'.repeat(5000), enabled: true }] } }));
+    (buttonByTestId(root, 'import-rules') as HTMLButtonElement).click();
+    await flush();
+    const message = root.querySelector('[data-testid="rules-message"]')?.textContent ?? '';
+    expect(message).toContain('5000');
+    expect(message).not.toContain(secret);
+    expect(root.textContent ?? '').not.toContain(secret);
+
+    setInput(textarea, JSON.stringify({ format: 'fillforge.rules/v1', ruleSet: { id: 'qa', name: 'QA', rules: [{ fieldKey: 'd:x', label: 'X', mode: 'generator', generatorId: 'ru:nope', enabled: true }] } }));
+    (buttonByTestId(root, 'import-rules') as HTMLButtonElement).click();
+    await flush();
+    expect(root.querySelector('[data-testid="rules-message"]')?.textContent ?? '').toContain('неизвестный генератор');
+    expect(JSON.stringify(mock.local.data['fillforge:settings'])).toBe(before);
+  });
+
+  it('Pro: exports the report as JSON and CSV without any field values', async () => {
+    const downloads = captureDownloads();
+    const report: FillReport = {
+      version: 1, hostname: 'example.test', profileId: 'ru-valid', profileTitle: 'Валидный пользователь RU', seed: 'seed',
+      startedAt: 1_700_000_000_000, durationMs: 10, counts: { filled: 1, skipped: 1, unknown: 0 },
+      fields: [
+        { fieldKey: '0:email', label: 'Email', dataType: 'email', status: 'filled', reason: 'ok', frame: 'top', source: 'rule' },
+        { fieldKey: '1:note', label: '=HYPERLINK("http://evil")', dataType: null, status: 'skipped', reason: 'unclassified', frame: 'top' },
+      ],
+      indicatorShown: true,
+    };
+    const { root } = await openPopup({ 'fillforge:settings': settingsWith({ license: proLicense() }), 'fillforge:lastReport': report }, downloads.env);
+    expect(buttonByTestId(root, 'export-report-json')?.textContent).toBe('Экспорт JSON');
+    expect(buttonByTestId(root, 'export-report-csv')?.textContent).toBe('Экспорт CSV');
+
+    (buttonByTestId(root, 'export-report-json') as HTMLButtonElement).click();
+    await flush();
+    (buttonByTestId(root, 'export-report-csv') as HTMLButtonElement).click();
+    await flush();
+    expect(downloads.blobs).toHaveLength(2);
+    expect(downloads.anchors.map((a) => a.download)).toEqual([
+      expect.stringMatching(/^fillforge-report-example\.test-\d{8}-\d{6}\.json$/),
+      expect.stringMatching(/^fillforge-report-example\.test-\d{8}-\d{6}\.csv$/),
+    ]);
+    expect(downloads.revoked).toEqual(['blob:test/1', 'blob:test/2']);
+    const [jsonText, csvText] = await downloads.texts();
+    const parsed = JSON.parse(jsonText ?? '') as { format: string; report: FillReport };
+    expect(parsed.format).toBe('fillforge.report/v1');
+    expect(parsed.report.fields[0]?.source).toBe('rule');
+    expect(csvText).toContain('"0:email","Email","email","filled","ok","","top","rule"');
+    expect(csvText).toContain('"\'=HYPERLINK(""http://evil"")"');
+    expect(csvText).not.toContain(',=HYPERLINK');
+    expect(root.querySelector('[data-testid="report-message"]')?.textContent ?? '').toContain('Отчёт сохранён');
   });
 });

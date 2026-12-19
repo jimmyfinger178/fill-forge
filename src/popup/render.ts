@@ -6,6 +6,8 @@ import { countStatuses } from '../shared/result';
 import { REASON_TEXT, STATUS_TEXT, USER_ERROR_TEXT } from '../shared/reasons.ru';
 import type { PopupState } from './state';
 
+export const PRO_REQUIRED_HINT = 'Доступно в Pro — активируйте ключ или начните пробный период.';
+
 type Child = Node | string | null | undefined | false;
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -41,6 +43,22 @@ export interface PopupActions {
   onToggleRules(): void;
   onToggleRule(fieldKey: string): void;
   onDeleteRule(fieldKey: string): void;
+  /** Rule sets of the current site (named sets, import/export and report export are Pro). */
+  onRuleSetNameInput(value: string): void;
+  onSelectRuleSet(id: string | null): void;
+  onCreateRuleSet(): void;
+  onRenameStart(id: string): void;
+  onRenameDraftInput(value: string): void;
+  onRenameCancel(): void;
+  onRenameRuleSet(id: string, name: string): void;
+  onDeleteRuleSet(id: string): void;
+  onDuplicateRuleSet(id: string): void;
+  onExportRuleSet(): void;
+  onToggleImport(): void;
+  onImportTextInput(value: string): void;
+  onImportModeChange(mode: 'merge' | 'replace'): void;
+  onImportRuleSet(): void;
+  onExportReport(format: 'json' | 'csv'): void;
   /** License section: key input, activation, one-time trial, removal from this device. */
   onLicenseKeyInput(value: string): void;
   onActivateLicense(): void;
@@ -77,7 +95,10 @@ const STATUS_CLASS: Record<FieldReport['status'], string> = {
   unknown: 'status-unknown',
 };
 
-function renderReport(report: FillReport, session: FillReport | null): HTMLElement {
+function renderReport(state: PopupState, actions: PopupActions): HTMLElement | null {
+  const report = state.report;
+  if (!report) return null;
+  const session = state.sessionReport;
   const section = el('section', { className: 'section report', testId: 'report' });
   const header = el('div', { className: 'report-header' },
     el('h2', { text: 'Отчёт о заполнении' }),
@@ -88,6 +109,24 @@ function renderReport(report: FillReport, session: FillReport | null): HTMLEleme
   section.append(el('p', { className: 'muted', text: `${report.profileTitle} · профиль «${report.profileId}»` }));
   section.append(el('p', { className: 'summary', testId: 'report-summary', text: summaryLine(report.counts) }));
   section.append(el('p', { className: 'muted small', text: `Seed: ${report.seed} · ${report.durationMs} мс · домен ${report.hostname}` }));
+
+  // Local report export (Pro): JSON or CSV, metadata only — field values never reach the file.
+  const pro = state.access.pro;
+  const exportRow = el('div', { className: 'row export-row' });
+  const jsonBtn = el('button', { className: 'btn ghost small', text: pro ? 'Экспорт JSON' : 'Экспорт JSON · Pro', attrs: { type: 'button', title: 'Сохранить отчёт в JSON (без значений полей)' }, testId: 'export-report-json' });
+  jsonBtn.addEventListener('click', () => actions.onExportReport('json'));
+  const csvBtn = el('button', { className: 'btn ghost small', text: pro ? 'Экспорт CSV' : 'Экспорт CSV · Pro', attrs: { type: 'button', title: 'Сохранить отчёт в CSV для таблиц (без значений полей)' }, testId: 'export-report-csv' });
+  csvBtn.addEventListener('click', () => actions.onExportReport('csv'));
+  exportRow.append(jsonBtn, csvBtn);
+  section.append(exportRow);
+  section.append(el('p', { className: 'muted small', text: 'Экспорт отчёта (Pro) сохраняет только метаданные: ключи, подписи, статусы и причины. Значения полей в файл не попадают.' }));
+  if (state.reportMessage) {
+    section.append(el('p', {
+      className: `notice ${state.reportMessage.tone === 'ok' ? 'ok' : 'error'}`,
+      text: state.reportMessage.text,
+      testId: 'report-message',
+    }));
+  }
   if (!report.indicatorShown) {
     section.append(el('p', { className: 'notice warn', text: 'Не удалось показать индикатор на странице — отчёт всё равно сформирован.' }));
   }
@@ -235,10 +274,9 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
     root.append(renderRules(state, actions));
   }
 
-  // ---- Last report ----
-  if (state.report) {
-    root.append(renderReport(state.report, state.sessionReport));
-  }
+  // ---- Last report (includes local export in Pro) ----
+  const reportSection = renderReport(state, actions);
+  if (reportSection) root.append(reportSection);
 
   // ---- Confirmed domains ----
   const domainsSection = el('section', { className: 'section domains', testId: 'domains' });
@@ -354,8 +392,178 @@ function renderRules(state: PopupState, actions: PopupActions): HTMLElement {
   toggle.addEventListener('click', actions.onToggleRules);
   section.append(toggle);
 
+  const pro = state.access.pro;
+  const named = state.ruleSets;
+  const activeId = state.activeSetId;
+  const isDefaultActive = activeId === null;
+  const totalRules = state.rules.length;
+
   if (state.showRules) {
-    section.append(el('p', { className: 'muted small', text: `Домен ${state.hostname ?? ''}: правила применяются только здесь. Число правил не ограничено.` }));
+    section.append(el('p', { className: 'muted small', text: `Домен ${state.hostname ?? ''}: правила применяются только здесь. Число правил в наборе не ограничено.` }));
+
+    // ---- Rule sets of this site: the default set is free, named sets are Pro ----
+    const setsHeader = el('div', { className: 'sets-header' },
+      el('span', { className: 'label', text: 'Наборы правил' }),
+      el('span', { className: `chip ${pro ? 'ok' : 'free'}`, text: pro ? 'Pro' : 'Бесплатно: 1 набор', testId: 'sets-chip' }),
+    );
+    section.append(setsHeader);
+
+    const setsList = el('ul', { className: 'set-list', testId: 'set-list' });
+    const defaultItem = el('li', { className: `set-item${isDefaultActive ? ' active' : ''}`, testId: 'set-item' });
+    const defaultRadio = el('input', {
+      attrs: { type: 'radio', name: 'ff-rule-set', value: 'default', 'aria-label': 'Сделать активным набор по умолчанию' },
+      testId: 'set-select',
+    }) as HTMLInputElement;
+    defaultRadio.checked = isDefaultActive;
+    defaultRadio.addEventListener('change', () => actions.onSelectRuleSet(null));
+    defaultItem.append(
+      el('label', { className: 'set-name' },
+        defaultRadio,
+        el('span', { className: 'rule-label', text: 'Набор по умолчанию' }),
+        el('span', { className: 'muted small', text: `правил: ${state.defaultRulesCount}` }),
+      ),
+    );
+    if (isDefaultActive) defaultItem.append(el('span', { className: 'chip ok', text: 'активен' }));
+    setsList.append(defaultItem);
+
+    for (const set of named) {
+      const isActive = activeId === set.id;
+      const renaming = state.renamingSetId === set.id;
+      const item = el('li', { className: `set-item${isActive ? ' active' : ''}`, testId: 'set-item', attrs: { 'data-set-id': set.id } });
+      const radio = el('input', {
+        attrs: { type: 'radio', name: 'ff-rule-set', value: set.id, 'aria-label': `Сделать активным набор ${set.name}` },
+        testId: 'set-select',
+      }) as HTMLInputElement;
+      radio.checked = isActive;
+      radio.addEventListener('change', () => actions.onSelectRuleSet(set.id));
+
+      if (renaming) {
+        const input = el('input', {
+          className: 'input',
+          attrs: { type: 'text', maxlength: String(80), 'aria-label': 'Новое название набора', value: state.renameDraft },
+          testId: 'set-rename-input',
+        }) as HTMLInputElement;
+        input.value = state.renameDraft;
+        input.addEventListener('input', () => actions.onRenameDraftInput(input.value));
+        const saveBtn = el('button', { className: 'btn primary small', text: 'Сохранить', attrs: { type: 'button' }, testId: 'set-rename-save' });
+        saveBtn.addEventListener('click', () => actions.onRenameRuleSet(set.id, input.value));
+        const cancelBtn = el('button', { className: 'btn ghost small', text: 'Отмена', attrs: { type: 'button' }, testId: 'set-rename-cancel' });
+        cancelBtn.addEventListener('click', actions.onRenameCancel);
+        item.append(el('div', { className: 'set-rename' }, input, saveBtn, cancelBtn));
+      } else {
+        item.append(
+          el('label', { className: 'set-name' },
+            radio,
+            el('span', { className: 'rule-label', text: set.name }),
+            el('span', { className: 'muted small', text: `правил: ${set.rules.length}` }),
+          ),
+        );
+        if (isActive) item.append(el('span', { className: 'chip ok', text: 'активен' }));
+        const setActions = el('div', { className: 'set-actions' });
+        const renameBtn = el('button', {
+          className: 'btn ghost small',
+          text: 'Переименовать',
+          attrs: { type: 'button', ...(pro ? {} : { title: PRO_REQUIRED_HINT }) },
+          testId: 'set-rename',
+        });
+        renameBtn.addEventListener('click', () => {
+          if (!pro) {
+            actions.onRenameRuleSet(set.id, set.name);
+            return;
+          }
+          actions.onRenameStart(set.id);
+        });
+        const duplicateBtn = el('button', { className: 'btn ghost small', text: 'Дублировать', attrs: { type: 'button', ...(pro ? {} : { title: PRO_REQUIRED_HINT }) }, testId: 'set-duplicate' });
+        duplicateBtn.addEventListener('click', () => actions.onDuplicateRuleSet(set.id));
+        const deleteBtn = el('button', { className: 'btn ghost small', text: 'Удалить', attrs: { type: 'button', 'aria-label': `Удалить набор ${set.name}`, ...(pro ? {} : { title: PRO_REQUIRED_HINT }) }, testId: 'set-delete' });
+        deleteBtn.addEventListener('click', () => actions.onDeleteRuleSet(set.id));
+        setActions.append(renameBtn, duplicateBtn, deleteBtn);
+        item.append(setActions);
+      }
+      setsList.append(item);
+    }
+    section.append(setsList);
+    if (!pro && named.length > 0) {
+      section.append(el('p', { className: 'muted small', text: PRO_REQUIRED_HINT, testId: 'sets-pro-hint' }));
+    }
+
+    // ---- Create a named set (Pro) ----
+    if (pro) {
+      const createRow = el('div', { className: 'row' });
+      const nameInput = el('input', {
+        className: 'input grow',
+        attrs: { type: 'text', maxlength: '80', placeholder: 'Название нового набора', 'aria-label': 'Название нового набора', autocomplete: 'off' },
+        testId: 'set-name-input',
+      }) as HTMLInputElement;
+      nameInput.value = state.ruleSetNameDraft;
+      nameInput.addEventListener('input', () => actions.onRuleSetNameInput(nameInput.value));
+      const createBtn = el('button', { className: 'btn ghost small', text: 'Создать набор', attrs: { type: 'button' }, testId: 'set-create' });
+      createBtn.addEventListener('click', actions.onCreateRuleSet);
+      createRow.append(nameInput, createBtn);
+      section.append(createRow);
+      section.append(el('p', { className: 'muted small', text: 'Новый набор создаётся пустым и сразу становится активным. Новые правила с picker’а сохраняются в активный набор.' }));
+    } else {
+      section.append(el('p', { className: 'muted small', text: 'В бесплатной версии доступен один набор правил на сайт (без ограничения числа правил). Несколько наборов, импорт и экспорт — в Pro.', testId: 'sets-free-note' }));
+    }
+
+    // ---- Export / import of rule sets (Pro) ----
+    const transferRow = el('div', { className: 'row' });
+    const exportBtn = el('button', {
+      className: 'btn ghost small',
+      text: pro ? 'Экспорт набора' : 'Экспорт набора · Pro',
+      attrs: { type: 'button', title: 'Сохранить активный набор в JSON-файл fillforge.rules/v1' },
+      testId: 'export-rules',
+    });
+    exportBtn.addEventListener('click', actions.onExportRuleSet);
+    const importToggle = el('button', {
+      className: 'btn ghost small',
+      text: state.showImport ? 'Скрыть импорт' : pro ? 'Импорт набора' : 'Импорт набора · Pro',
+      attrs: { type: 'button', 'aria-expanded': state.showImport ? 'true' : 'false' },
+      testId: 'toggle-import',
+    });
+    importToggle.addEventListener('click', actions.onToggleImport);
+    transferRow.append(exportBtn, importToggle);
+    section.append(transferRow);
+
+    if (state.showImport) {
+      section.append(el('p', { className: 'muted small', text: 'Вставьте JSON набора правил в формате fillforge.rules/v1. Неизвестные ключи отбрасываются, файл с ошибкой не импортируется.' }));
+      const textarea = el('textarea', {
+        className: 'input mono import-input',
+        attrs: { rows: '4', placeholder: '{"format":"fillforge.rules/v1",…}', 'aria-label': 'JSON набора правил', spellcheck: 'false', autocomplete: 'off' },
+        testId: 'import-input',
+      }) as HTMLTextAreaElement;
+      textarea.value = state.importText;
+      textarea.addEventListener('input', () => actions.onImportTextInput(textarea.value));
+      section.append(textarea);
+
+      const modeRow = el('div', { className: 'import-mode', attrs: { role: 'radiogroup', 'aria-label': 'Действие при совпадении набора' } });
+      const mergeLabel = el('label', { className: 'radio-option' });
+      const mergeRadio = el('input', { attrs: { type: 'radio', name: 'ff-import-mode', value: 'merge' }, testId: 'import-mode-merge' }) as HTMLInputElement;
+      mergeRadio.checked = state.importMode === 'merge';
+      mergeRadio.addEventListener('change', () => actions.onImportModeChange('merge'));
+      mergeLabel.append(mergeRadio, el('span', { text: 'Объединить (при совпадении fieldKey правило заменяется)' }));
+      const replaceLabel = el('label', { className: 'radio-option' });
+      const replaceRadio = el('input', { attrs: { type: 'radio', name: 'ff-import-mode', value: 'replace' }, testId: 'import-mode-replace' }) as HTMLInputElement;
+      replaceRadio.checked = state.importMode === 'replace';
+      replaceRadio.addEventListener('change', () => actions.onImportModeChange('replace'));
+      replaceLabel.append(replaceRadio, el('span', { text: 'Заменить набор целиком' }));
+      modeRow.append(mergeLabel, replaceLabel);
+      section.append(modeRow);
+
+      const importBtn = el('button', { className: 'btn primary small', text: 'Импортировать', attrs: { type: 'button' }, testId: 'import-rules' });
+      importBtn.addEventListener('click', actions.onImportRuleSet);
+      section.append(importBtn);
+    }
+
+    if (state.rulesMessage) {
+      section.append(el('p', {
+        className: `notice ${state.rulesMessage.tone === 'ok' ? 'ok' : 'error'}`,
+        text: state.rulesMessage.text,
+        testId: 'rules-message',
+      }));
+    }
+
+    section.append(el('p', { className: 'label rules-subtitle', text: `Правила активного набора (${totalRules})` }));
     if (state.rules.length === 0) {
       section.append(el('p', { className: 'muted small', text: 'Правил пока нет. Нажмите «Выбрать поле на странице» и укажите поле.' }));
     } else {

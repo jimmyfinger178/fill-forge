@@ -59,6 +59,11 @@ const FORBIDDEN_SOURCE_PATTERNS = [
 // `.value` may only be assigned (`el.value = ...`), never read.
 const VALUE_ASSIGNMENT = /\.\s*value\s*=(?!=)/;
 
+// `value` is an ordinary data property of rule records (not a page field): destructuring
+// `const { value } = rule` and `{ value }` helpers in rule-model code are not DOM reads.
+// The write-only value scan applies to every other file under src/content/ and src/core/.
+const RULE_MODEL_FILES = new Set(['src/core/rules/model.ts', 'src/core/rules/serialize.ts', 'src/core/rules/apply.ts']);
+
 // Point exceptions to the forbidden-pattern list, each with a reason. Everything not listed
 // here stays forbidden in src/ and in the built bundles.
 const PATTERN_ALLOWLIST = [
@@ -163,7 +168,8 @@ async function main() {
     if (rel.endsWith('.ts')) {
       checkPatterns(rel, source, FORBIDDEN_SOURCE_PATTERNS, { useAllowlist: true });
       // Write-only guarantee applies to every file that works with page DOM.
-      if (rel.startsWith('src/content/') || rel.startsWith('src/core/')) {
+      // Pure rule-model files handle user rule records (a `value` data property), not page fields.
+      if ((rel.startsWith('src/content/') || rel.startsWith('src/core/')) && !RULE_MODEL_FILES.has(rel)) {
         checkValueReads(rel, source);
       }
       // URL literals are allowed only in generator data (they are generated values, never fetched).

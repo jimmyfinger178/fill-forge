@@ -483,6 +483,102 @@ p {
   margin-left: auto;
 }
 
+.export-row .btn,
+.set-actions .btn {
+  flex: 0 0 auto;
+}
+
+.sets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.set-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.set-item {
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  padding: 6px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.set-item.active {
+  border-color: var(--ff-accent);
+  background: #f4f3ff;
+}
+
+.set-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 150px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.set-rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  flex: 1 1 100%;
+}
+
+.set-rename .input {
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 5px 7px;
+}
+
+.import-input {
+  resize: vertical;
+  min-height: 80px;
+  font-size: 11px;
+}
+
+.import-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.radio-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.radio-option input {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+.rules-subtitle {
+  margin-top: 4px;
+}
+
 .domain-list {
   list-style: none;
   margin: 0;

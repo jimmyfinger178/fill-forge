@@ -5,11 +5,13 @@ import type { FillReport } from '../shared/result';
 import { DEFAULT_PROFILE_ID, DEFAULT_SEED, isValidSeed } from '../core/catalog';
 import { isFillReportLike } from '../shared/protocol';
 import {
+  DEFAULT_RULE_SET_ID,
   sanitizeRuleList,
   sanitizeRuleSetList,
   type FieldRule,
   type RuleSet,
 } from '../core/rules/model';
+import { DEFAULT_RULE_SET_NAME, mergeRuleLists, type RuleSetFile } from '../core/rules/serialize';
 import { sanitizeStoredLicense, type StoredLicense } from '../shared/license';
 
 export const SETTINGS_KEY = 'fillforge:settings';
@@ -294,6 +296,74 @@ export function setActiveRuleSet(settings: Settings, hostname: string, id: strin
     nextActive[host] = id;
   }
   return { ...settings, activeSetId: nextActive };
+}
+
+// ---- Rule set import (fillforge.rules/v1) ----
+
+export interface RuleSetImportPlan {
+  /** True when a set with the same identity/name already exists and the user must pick replace/merge. */
+  conflict: boolean;
+  /** Where the imported rules would go. */
+  target: 'default' | 'existing' | 'new';
+  /** Existing set id, imported id for a new set, or null for the default set. */
+  id: string | null;
+  /** Display name of the target set. */
+  name: string;
+}
+
+/** Decides where an imported rule set lands for a domain without changing anything. */
+export function planRuleSetImport(settings: Settings, hostname: string, file: RuleSetFile): RuleSetImportPlan {
+  const host = normalizeHostname(hostname);
+  const incoming = file.ruleSet;
+  const named = ruleSetsForDomain(settings, host);
+  const isDefault = incoming.id === DEFAULT_RULE_SET_ID || incoming.name.toLowerCase() === DEFAULT_RULE_SET_NAME.toLowerCase();
+  if (isDefault) {
+    const current = settings.rules[host] ?? [];
+    return { conflict: current.length > 0, target: 'default', id: null, name: DEFAULT_RULE_SET_NAME };
+  }
+  const existing = named.find((set) => set.id === incoming.id) ?? named.find((set) => set.name.toLowerCase() === incoming.name.toLowerCase());
+  if (existing) return { conflict: true, target: 'existing', id: existing.id, name: existing.name };
+  return { conflict: false, target: 'new', id: incoming.id, name: incoming.name };
+}
+
+/**
+ * Applies an imported rule set: creates a new named set (and makes it active), or, on a
+ * conflict, replaces or merges the rules of the existing set. A successful import makes
+ * the target set active. Inputs are not mutated.
+ */
+export function applyRuleSetImport(
+  settings: Settings,
+  hostname: string,
+  file: RuleSetFile,
+  mode: 'replace' | 'merge',
+): Settings {
+  const host = normalizeHostname(hostname);
+  const incoming = file.ruleSet;
+  const plan = planRuleSetImport(settings, host, file);
+
+  if (plan.target === 'default') {
+    const current = settings.rules[host] ?? [];
+    const rules = mode === 'merge' && plan.conflict ? mergeRuleLists(current, incoming.rules) : incoming.rules.map((rule) => ({ ...rule }));
+    const nextRules = { ...settings.rules };
+    if (rules.length > 0) nextRules[host] = rules;
+    else delete nextRules[host];
+    const nextActive = { ...settings.activeSetId };
+    delete nextActive[host];
+    return { ...settings, rules: nextRules, activeSetId: nextActive };
+  }
+
+  if (plan.target === 'existing' && plan.id !== null) {
+    const existing = ruleSetsForDomain(settings, host).find((set) => set.id === plan.id);
+    if (existing) {
+      const rules = mode === 'merge' ? mergeRuleLists(existing.rules, incoming.rules) : incoming.rules.map((rule) => ({ ...rule }));
+      const saved = saveRuleSet(settings, host, { id: existing.id, name: existing.name, rules });
+      return setActiveRuleSet(saved, host, existing.id);
+    }
+  }
+
+  const id = plan.id ?? incoming.id;
+  const saved = saveRuleSet(settings, host, { id, name: incoming.name, rules: incoming.rules.map((rule) => ({ ...rule })) });
+  return setActiveRuleSet(saved, host, id);
 }
 
 // ---- License and trial ----

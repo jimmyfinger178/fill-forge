@@ -36,7 +36,7 @@ export const RULE_SET_NAME_MAX_LENGTH = 80;
 export const DEFAULT_RULE_SET_ID = 'default';
 
 const GENERATOR_ID_RE = /^[A-Za-z0-9_]+:[A-Za-z0-9_-]+$/;
-const RULE_SET_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+export const RULE_SET_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
 export interface RuleSanitizeOptions {
   /** Optional catalog check: generator rules referencing unknown generators are rejected. */
