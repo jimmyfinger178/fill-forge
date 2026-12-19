@@ -790,7 +790,10 @@ export function classifyField(field: FieldDescriptor): DataType | null {
     if (inputType === 'email') return 'email';
     if (inputType === 'tel') return 'phone';
     if (inputType === 'url') return 'url';
-    if (inputType === 'date') return 'date';
+    if (inputType === 'date') {
+      // A date picker with autocomplete="bday" asks for the persona's birth date, not a neutral date.
+      return signals.autoTokens.includes('bday') ? 'birthDate' : 'date';
+    }
   }
 
   let best = pickBest(field, signals, 'strong');

@@ -195,6 +195,8 @@ describe('classifyField: control semantics', () => {
     expect(classifyField(d({ inputType: 'tel' }))).toBe('phone');
     expect(classifyField(d({ inputType: 'url' }))).toBe('url');
     expect(classifyField(d({ inputType: 'date' }))).toBe('date');
+    expect(classifyField(d({ inputType: 'date', autocomplete: 'bday' }))).toBe('birthDate');
+    expect(classifyField(d({ inputType: 'date', name: 'event_date_iso', label: 'Дата события (date)' }))).toBe('date');
     expect(classifyField(d({ inputType: 'number' }))).toBe('number');
   });
 });

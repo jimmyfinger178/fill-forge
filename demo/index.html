@@ -140,6 +140,314 @@
         </form>
       </section>
 
+      <section class="card" aria-labelledby="pay-title">
+        <h2 id="pay-title">Оплата, документы и автомобиль (RU)</h2>
+        <p class="muted">Тестовые банковские, платёжные и автомобильные данные: контрольные суммы (Луна, VIN, IBAN, ABA, СНИЛС/ИНН), строгие списки и форматы.</p>
+
+        <form id="payment-form" novalidate autocomplete="off">
+          <h3>Банковская карта</h3>
+          <div class="grid">
+            <label class="field">
+              <span>Тип карты</span>
+              <select name="card_type">
+                <option value="">(Выберите тип карты)</option>
+                <option value="visa">Visa (Preferred)</option>
+                <option value="mc">Master Card</option>
+                <option value="amex">American Express</option>
+                <option value="discover">Discover</option>
+                <option value="diners">Diners Club</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Номер карты</span>
+              <input name="card_number" type="text" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="19" />
+            </label>
+            <label class="field">
+              <span>Срок действия</span>
+              <input name="card_exp" type="text" autocomplete="cc-exp" placeholder="01/27" maxlength="5" />
+            </label>
+            <label class="field">
+              <span>Месяц окончания</span>
+              <select name="card_exp_month" autocomplete="cc-exp-month">
+                <option value="">ММ</option>
+                <option value="1">01</option>
+                <option value="2">02</option>
+                <option value="3">03</option>
+                <option value="4">04</option>
+                <option value="5">05</option>
+                <option value="6">06</option>
+                <option value="7">07</option>
+                <option value="8">08</option>
+                <option value="9">09</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Год окончания</span>
+              <select name="card_exp_year" autocomplete="cc-exp-year">
+                <option value="">ГГГГ</option>
+                <option value="24">2024</option>
+                <option value="25">2025</option>
+                <option value="26">2026</option>
+                <option value="27">2027</option>
+                <option value="28">2028</option>
+                <option value="29">2029</option>
+                <option value="30">2030</option>
+                <option value="31">2031</option>
+                <option value="32">2032</option>
+                <option value="33">2033</option>
+                <option value="34">2034</option>
+                <option value="35">2035</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Код безопасности (CVC)</span>
+              <input name="card_cvc" type="text" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4" />
+            </label>
+            <label class="field">
+              <span>Имя держателя карты</span>
+              <input name="card_holder" type="text" autocomplete="cc-name" placeholder="IVAN IVANOV" />
+            </label>
+            <label class="field">
+              <span>Банк-эмитент</span>
+              <input name="card_issuer" type="text" placeholder="Сбербанк" />
+            </label>
+            <label class="field">
+              <span>Телефон поддержки карты</span>
+              <input name="card_support_phone" type="text" placeholder="8-800-555-00-00" />
+            </label>
+          </div>
+
+          <h3 class="subhead">Банковские реквизиты и документы</h3>
+          <div class="grid">
+            <label class="field">
+              <span>IBAN</span>
+              <input name="iban" type="text" placeholder="GB00 NWBK 0000 0000 0000 00" />
+            </label>
+            <label class="field">
+              <span>SWIFT / BIC</span>
+              <input name="swift" type="text" placeholder="NWBKGB2L" />
+            </label>
+            <label class="field">
+              <span>Расчётный счёт</span>
+              <input name="bank_account" type="text" inputmode="numeric" placeholder="20 цифр" />
+            </label>
+            <label class="field">
+              <span>Маршрутный номер (ABA routing)</span>
+              <input name="routing_number" type="text" inputmode="numeric" placeholder="9 цифр" />
+            </label>
+            <label class="field">
+              <span>Номер социального страхования (SSN)</span>
+              <input name="ssn" type="text" placeholder="000-00-0000" />
+            </label>
+            <label class="field">
+              <span>Водительское удостоверение</span>
+              <input name="driver_license" type="text" placeholder="00 00 000000" />
+            </label>
+            <label class="field">
+              <span>National Insurance Number (UK)</span>
+              <input name="nino" type="text" placeholder="AB 12 34 56 C" />
+            </label>
+            <label class="field">
+              <span>Загранпаспорт</span>
+              <input name="passport" type="text" placeholder="Номер паспорта" />
+            </label>
+          </div>
+
+          <h3 class="subhead">Автомобиль и страховка</h3>
+          <div class="grid">
+            <label class="field">
+              <span>Марка автомобиля</span>
+              <input name="car_make" type="text" placeholder="Lada" />
+            </label>
+            <label class="field">
+              <span>Модель автомобиля</span>
+              <input name="car_model" type="text" placeholder="Vesta" />
+            </label>
+            <label class="field">
+              <span>Год выпуска</span>
+              <input name="car_year" type="text" inputmode="numeric" placeholder="2020" />
+            </label>
+            <label class="field">
+              <span>VIN</span>
+              <input name="vin" type="text" inputmode="text" placeholder="17 символов" maxlength="17" />
+            </label>
+            <label class="field">
+              <span>Госномер</span>
+              <input name="license_plate" type="text" placeholder="А123ВС 77" />
+            </label>
+            <label class="field">
+              <span>Номер двигателя</span>
+              <input name="engine_number" type="text" placeholder="000000XXXX" />
+            </label>
+            <label class="field">
+              <span>СТС</span>
+              <input name="vehicle_registration" type="text" placeholder="00 00 000000" />
+            </label>
+            <label class="field">
+              <span>ПТС</span>
+              <input name="vehicle_title" type="text" placeholder="00 АА 000000" />
+            </label>
+            <label class="field">
+              <span>Страховая компания</span>
+              <input name="insurance_company" type="text" placeholder="Страховая компания" />
+            </label>
+            <label class="field">
+              <span>Полис ОСАГО</span>
+              <input name="insurance_policy" type="text" placeholder="ХХХ 000 000" />
+            </label>
+            <label class="field">
+              <span>Полис действует до</span>
+              <input name="insurance_valid_until" type="text" placeholder="ДД.ММ.ГГГГ" />
+            </label>
+            <label class="field">
+              <span>Дата следующего ТО</span>
+              <input name="next_maintenance_date" type="text" placeholder="ДД.ММ.ГГГГ" />
+            </label>
+          </div>
+
+          <div class="actions">
+            <button type="submit" id="payment-submit-button" class="btn primary">Отправить форму</button>
+            <button type="reset" class="btn">Сбросить</button>
+            <span class="muted" id="payment-submit-counter" data-count="0">Нажатий «Отправить»: 0</span>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" id="en-section" lang="en" aria-labelledby="en-title">
+        <h2 id="en-title">English profile (en-US persona)</h2>
+        <p class="muted">For the «Валидный пользователь EN» profile: English names, US address, ZIP, phone +1 (AAA) 555-01xx, SSN, state as a full name or a two-letter code when maxlength=2.</p>
+
+        <form id="en-form" novalidate autocomplete="off">
+          <div class="grid">
+            <label class="field">
+              <span>Title</span>
+              <select name="en_title">
+                <option value="">Select…</option>
+                <option value="mr">Mr.</option>
+                <option value="ms">Ms.</option>
+                <option value="mrs">Mrs.</option>
+                <option value="miss">Miss</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>First name</span>
+              <input name="en_first_name" type="text" autocomplete="given-name" placeholder="John" />
+            </label>
+            <label class="field">
+              <span>Middle name</span>
+              <input name="en_middle_name" type="text" autocomplete="additional-name" placeholder="Michael" />
+            </label>
+            <label class="field">
+              <span>Last name</span>
+              <input name="en_last_name" type="text" autocomplete="family-name" placeholder="Smith" />
+            </label>
+            <label class="field">
+              <span>Full name</span>
+              <input name="en_full_name" type="text" autocomplete="name" placeholder="John Smith" />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input name="en_email" type="email" autocomplete="email" placeholder="john.smith@example.com" />
+            </label>
+            <label class="field">
+              <span>Phone</span>
+              <input name="en_phone" type="tel" autocomplete="tel" placeholder="+1 (415) 555-0134" />
+            </label>
+            <label class="field">
+              <span>Date of birth</span>
+              <input name="en_birth_date" type="date" autocomplete="bday" />
+            </label>
+            <label class="field">
+              <span>Address line 1</span>
+              <input name="en_address1" type="text" autocomplete="address-line1" placeholder="123 Market Street" />
+            </label>
+            <label class="field">
+              <span>Address line 2</span>
+              <input name="en_address2" type="text" autocomplete="address-line2" placeholder="Apt 4B" />
+            </label>
+            <label class="field">
+              <span>City</span>
+              <input name="en_city" type="text" autocomplete="address-level2" placeholder="San Francisco" />
+            </label>
+            <label class="field">
+              <span>State (full name or code)</span>
+              <input name="en_state" type="text" autocomplete="address-level1" placeholder="California" />
+            </label>
+            <label class="field">
+              <span>State (2-letter code, maxlength=2)</span>
+              <input name="en_state_code" type="text" autocomplete="address-level1" maxlength="2" placeholder="CA" />
+            </label>
+            <label class="field">
+              <span>ZIP code</span>
+              <input name="en_zip" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="94105" maxlength="10" />
+            </label>
+            <label class="field">
+              <span>Country</span>
+              <input name="en_country" type="text" autocomplete="country-name" placeholder="United States" />
+            </label>
+            <label class="field">
+              <span>State (native select)</span>
+              <select name="en_state_select" autocomplete="address-level1">
+                <option value="">Select state</option>
+                <option value="CA">California</option>
+                <option value="WA">Washington</option>
+                <option value="OR">Oregon</option>
+                <option value="TX">Texas</option>
+                <option value="CO">Colorado</option>
+                <option value="IL">Illinois</option>
+                <option value="MA">Massachusetts</option>
+                <option value="NY">New York</option>
+                <option value="PA">Pennsylvania</option>
+                <option value="AZ">Arizona</option>
+                <option value="GA">Georgia</option>
+                <option value="FL">Florida</option>
+                <option value="MN">Minnesota</option>
+                <option value="TN">Tennessee</option>
+                <option value="NC">North Carolina</option>
+                <option value="NV">Nevada</option>
+                <option value="UT">Utah</option>
+                <option value="OH">Ohio</option>
+                <option value="MI">Michigan</option>
+                <option value="MD">Maryland</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>SSN</span>
+              <input name="en_ssn" type="text" autocomplete="off" placeholder="000-00-0000" />
+            </label>
+            <label class="field">
+              <span>Driver license</span>
+              <input name="en_driver_license" type="text" placeholder="D1234567" />
+            </label>
+            <label class="field">
+              <span>Card number</span>
+              <input name="en_card_number" type="text" inputmode="numeric" autocomplete="cc-number" placeholder="0000-0000-0000-0000" maxlength="19" />
+            </label>
+            <label class="field">
+              <span>Card holder</span>
+              <input name="en_card_holder" type="text" autocomplete="cc-name" placeholder="John Smith" />
+            </label>
+            <label class="field">
+              <span>Routing number</span>
+              <input name="en_routing" type="text" inputmode="numeric" autocomplete="off" placeholder="9 digits" />
+            </label>
+            <label class="field">
+              <span>Bank account</span>
+              <input name="en_bank_account" type="text" inputmode="numeric" autocomplete="off" placeholder="Account number" />
+            </label>
+          </div>
+
+          <div class="actions">
+            <button type="submit" id="en-submit-button" class="btn primary">Submit (demo — nothing is sent)</button>
+            <button type="reset" class="btn">Reset</button>
+            <span class="muted" id="en-submit-counter" data-count="0">Submit clicks: 0</span>
+          </div>
+        </form>
+      </section>
+
       <section class="card" aria-labelledby="edge-title">
         <h2 id="edge-title">Поля для edge-cases и честных пропусков</h2>
         <form id="edge-form" novalidate autocomplete="off">
@@ -208,8 +516,13 @@
         <h2 id="about-title">Что проверить</h2>
         <ul class="checklist">
           <li>Профиль «Валидный пользователь RU» заполняет форму за один клик, в отчёте видны все поля и причины пропусков.</li>
+          <li>Профиль «Валидный пользователь EN» заполняет ту же страницу данными en-US: английские имена, американский адрес, ZIP, телефон +1 (AAA) 555-01xx, SSN, штат полным названием или кодом при maxlength=2.</li>
+          <li>Один seed и профиль дают одну персону: имя, email, телефон, адрес, карта, автомобиль и документы согласованы между полями и секциями.</li>
+          <li>Номер карты проходит проверку Луна (формат с пробелами/дефисами — если так подсказывает placeholder), VIN — контрольный символ ISO 3779, IBAN — mod-97, ABA routing, SSN и NINO — корректные форматы.</li>
+          <li>Карта, банк и автомобиль: срок действия карты и даты страховки/ТО — в будущем; строгие списки (тип карты, месяц/год, обращение) при отсутствии подходящего варианта честно пропускаются с причиной «В списке нет подходящего варианта».</li>
+          <li>RU-профиль пропускает SSN и ABA routing с причиной «В выбранном профиле нет данных для этого типа поля», EN-профиль заполняет SSN полностью.</li>
           <li>Профиль «Edge-cases» вставляет XSS-строки, 5000 символов, битые контрольные суммы и пограничные даты без падений; одинаковый seed даёт одинаковые значения.</li>
-          <li>Кнопки «Отправить» и «Сбросить» не нажимаются: счётчик нажатий остаётся нулевым, поля CAPTCHA не трогаются.</li>
+          <li>Кнопки «Отправить» и «Сбросить» не нажимаются: счётчик нажатий остаётся нулевым на всех формах, поля CAPTCHA не трогаются.</li>
           <li>Сгенерированные значения не содержат HTML-разметки, даже если это XSS-строка: она остаётся обычным текстом.</li>
           <li>На странице виден бейдж «ТЕСТОВЫЕ ДАННЫЕ · FillForge».</li>
         </ul>

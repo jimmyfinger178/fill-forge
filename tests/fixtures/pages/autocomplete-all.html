@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FillForge offline fixture — all supported autocomplete tokens</title>
+    <style>
+      body { font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; margin: 24px; background: #f4f6fb; color: #172033; }
+      .card { max-width: 760px; background: #fff; border: 1px solid #d9dfea; border-radius: 12px; padding: 18px 20px; }
+      h1 { margin: 0 0 12px; font-size: 18px; }
+      h2 { margin: 18px 0 6px; font-size: 15px; }
+      h3 { margin: 12px 0 6px; font-size: 14px; color: #4338ca; }
+      label { display: block; margin: 5px 0; }
+      input { margin-left: 6px; padding: 5px 7px; border: 1px solid #c6cfdd; border-radius: 6px; font: inherit; width: 220px; }
+      input[type='submit'] { width: auto; padding: 7px 14px; border-radius: 8px; background: #eef1f7; cursor: pointer; }
+      p { margin: 10px 0 0; }
+      .note { color: #5b6577; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>All supported @autocomplete — offline replica</h1>
+
+      <h2>Address form</h2>
+      <form id="autocomplete-address-form" class="alignedLabels" novalidate autocomplete="off">
+        <label>given-name: <input autocomplete="given-name" name="ac_given_name" /></label>
+        <label>additional-name: <input autocomplete="additional-name" name="ac_additional_name" /></label>
+        <label>family-name: <input autocomplete="family-name" name="ac_family_name" /></label>
+        <label>name: <input autocomplete="name" name="ac_name" /></label>
+        <label>organization: <input autocomplete="organization" name="ac_organization" /></label>
+        <label>street-address: <input autocomplete="street-address" name="ac_street_address" /></label>
+        <label>address-line1: <input autocomplete="address-line1" name="ac_address_line1" /></label>
+        <label>address-line2: <input autocomplete="address-line2" name="ac_address_line2" /></label>
+        <label>address-line3: <input autocomplete="address-line3" name="ac_address_line3" /></label>
+        <label>address-level3: <input autocomplete="address-level3" name="ac_address_level3" /></label>
+        <label>address-level2: <input autocomplete="address-level2" name="ac_address_level2" /></label>
+        <label>address-level1: <input autocomplete="address-level1" name="ac_address_level1" /></label>
+        <label>postal-code: <input autocomplete="postal-code" name="ac_postal_code" /></label>
+        <label>country (abbr.): <input autocomplete="country" name="ac_country" /></label>
+        <label>country-name: <input autocomplete="country-name" name="ac_country_name" /></label>
+        <label>email: <input autocomplete="email" name="ac_email" /></label>
+        <label>tel: <input autocomplete="tel" name="ac_tel" /></label>
+        <label>tel-country-code: <input autocomplete="tel-country-code" name="ac_tel_country_code" /></label>
+        <label>tel-national: <input autocomplete="tel-national" name="ac_tel_national" /></label>
+        <label>tel-area-code: <input autocomplete="tel-area-code" name="ac_tel_area_code" /></label>
+        <label>tel-local: <input autocomplete="tel-local" name="ac_tel_local" /></label>
+        <label>tel-local-prefix: <input autocomplete="tel-local-prefix" name="ac_tel_local_prefix" /></label>
+        <label>tel-local-suffix: <input autocomplete="tel-local-suffix" name="ac_tel_local_suffix" /></label>
+
+        <h3>Credit Card</h3>
+
+        <label>cc-name: <input autocomplete="cc-name" name="ac_cc_name" /></label>
+        <label>cc-given-name: <input autocomplete="cc-given-name" name="ac_cc_given_name" /></label>
+        <label>cc-additional-name: <input autocomplete="cc-additional-name" name="ac_cc_additional_name" /></label>
+        <label>cc-family-name: <input autocomplete="cc-family-name" name="ac_cc_family_name" /></label>
+        <label>cc-number: <input autocomplete="cc-number" name="ac_cc_number" /></label>
+        <label>cc-exp-month: <input autocomplete="cc-exp-month" name="ac_cc_exp_month" /></label>
+        <label>cc-exp-year: <input autocomplete="cc-exp-year" name="ac_cc_exp_year" /></label>
+        <label>cc-exp: <input autocomplete="cc-exp" name="ac_cc_exp" /></label>
+        <label>cc-csc: <input autocomplete="cc-csc" name="ac_cc_csc" /></label>
+        <label>cc-type: <input autocomplete="cc-type" name="ac_cc_type" /></label>
+        <p>
+          <input type="submit" value="Submit" />
+          <button type="reset">Reset</button>
+        </p>
+      </form>
+
+      <h2>Login form</h2>
+      <form id="autocomplete-login-form" class="alignedLabels" novalidate autocomplete="off">
+        <label>username: <input autocomplete="username" name="ac_login_username" /></label>
+        <label>current-password: <input type="password" autocomplete="current-password" name="ac_login_password" /></label>
+        <p><input type="submit" value="Login" /></p>
+      </form>
+
+      <h2>Registration form</h2>
+      <form id="autocomplete-registration-form" class="alignedLabels" novalidate autocomplete="off">
+        <label>username: <input autocomplete="username" name="ac_reg_username" /></label>
+        <label>new-password: <input type="password" autocomplete="new-password" name="ac_reg_password" /></label>
+        <p><input type="submit" value="Register" /></p>
+      </form>
+
+      <p class="note" id="fixture-counter" data-count="0">Submit attempts: 0</p>
+      <p class="note">Offline fixture with own markup. Every label is the autocomplete token itself; the submit buttons are decoys and must never be clicked.</p>
+    </div>
+    <script>
+      (function () {
+        var attempts = 0;
+        var counter = document.getElementById('fixture-counter');
+        function bump(kind) {
+          attempts += 1;
+          if (counter) {
+            counter.dataset.count = String(attempts);
+            counter.textContent = 'Submit attempts: ' + attempts + ' (' + kind + ')';
+          }
+          document.body.dataset.submitted = 'true';
+        }
+        var forms = document.querySelectorAll('form');
+        for (var i = 0; i < forms.length; i++) {
+          (function (form) {
+            form.addEventListener('submit', function (event) { event.preventDefault(); bump('submit'); });
+            form.addEventListener('reset', function () { bump('reset'); });
+          })(forms[i]);
+        }
+        window.__fillForgeFixture = { get submitAttempts() { return attempts; } };
+      })();
+    </script>
+  </body>
+</html>

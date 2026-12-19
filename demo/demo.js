@@ -97,23 +97,30 @@ if (captcha && captchaCounter) {
 }
 
 // ---- Submit/reset counters: FillForge must never trigger them ----
-const form = document.getElementById('registration-form');
-const counter = document.getElementById('submit-counter');
 const submitButton = document.getElementById('submit-button');
 
 let submitAttempts = 0;
-if (form && counter) {
-  form.addEventListener('submit', (event) => {
+/** @type {Array<{ formId: string, counterId: string, label: string }>} */
+const countedForms = [
+  { formId: 'registration-form', counterId: 'submit-counter', label: 'Нажатий «Отправить»' },
+  { formId: 'payment-form', counterId: 'payment-submit-counter', label: 'Нажатий «Отправить»' },
+  { formId: 'en-form', counterId: 'en-submit-counter', label: 'Submit clicks' },
+];
+for (const { formId, counterId, label } of countedForms) {
+  const countedForm = document.getElementById(formId);
+  const countedCounter = document.getElementById(counterId);
+  if (!countedForm || !countedCounter) continue;
+  countedForm.addEventListener('submit', (event) => {
     event.preventDefault();
     submitAttempts += 1;
-    counter.dataset.count = String(submitAttempts);
-    counter.textContent = `Нажатий «Отправить»: ${submitAttempts}`;
-    document.body.dataset.submitted = 'true';
+    countedCounter.dataset.count = String(submitAttempts);
+    countedCounter.textContent = `${label}: ${submitAttempts}`;
+    if (formId === 'registration-form') document.body.dataset.submitted = 'true';
   });
-  form.addEventListener('reset', () => {
+  countedForm.addEventListener('reset', () => {
     submitAttempts += 1;
-    counter.dataset.count = String(submitAttempts);
-    counter.textContent = `Нажатий «Отправить»: ${submitAttempts} (сброс)`;
+    countedCounter.dataset.count = String(submitAttempts);
+    countedCounter.textContent = `${label}: ${submitAttempts} (сброс)`;
   });
 }
 if (submitButton) {

@@ -104,6 +104,21 @@ main {
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 }
 
+h3.subhead {
+  margin: 20px 0 0;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+#en-section {
+  border-left: 4px solid #0ea5e9;
+}
+
+#payment-form .grid,
+#en-form .grid {
+  margin-top: 8px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));

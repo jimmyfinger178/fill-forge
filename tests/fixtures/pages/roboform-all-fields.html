@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FillForge offline fixture — all fields form (RoboForm-style layout)</title>
+    <style>
+      body { font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; margin: 0; background: #f4f6fb; color: #172033; }
+      header { background: #fff; border-bottom: 1px solid #d9dfea; padding: 14px 20px; }
+      header h1 { margin: 0; font-size: 18px; }
+      header p { margin: 4px 0 0; color: #5b6577; font-size: 12.5px; }
+      main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 40px; }
+      .card { background: #fff; border: 1px solid #d9dfea; border-radius: 12px; padding: 16px 18px; }
+      .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+      .row { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 10px; padding: 4px 0; }
+      .row > .caption { text-align: right; color: #364152; }
+      .row select, .row input { max-width: 100%; padding: 5px 7px; border: 1px solid #c6cfdd; border-radius: 6px; background: #fff; font: inherit; }
+      .row input[type='password'] { letter-spacing: 0.05em; }
+      .actions { margin-top: 14px; display: flex; gap: 12px; align-items: center; }
+      button, input[type='reset'] { padding: 7px 14px; border-radius: 8px; border: 1px solid #c6cfdd; background: #eef1f7; font: inherit; cursor: pointer; }
+      .note { color: #5b6577; font-size: 12px; }
+      .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #1e1b4b; color: #fff; font-size: 11px; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>All fields form — offline replica (own markup)</h1>
+      <p>Own-markup offline copy of the “all fields” test form layout: captions in a left cell, controls in a right cell. <span class="badge">OFFLINE FIXTURE</span></p>
+    </header>
+    <main>
+      <div class="card">
+        <form id="all-fields-form" class="container" novalidate autocomplete="off">
+          <input type="hidden" name="_form_type" value="all-fields" />
+          <div class="cols">
+            <div class="col">
+              <div class="row"><div class="caption">Title</div><div><input type="text" size="20" name="01___title" /></div></div>
+              <div class="row"><div class="caption">First Name</div><div><input type="text" size="20" name="02frstname" /></div></div>
+              <div class="row"><div class="caption">Middle Initial</div><div><input type="text" size="20" name="03middle_i" /></div></div>
+              <div class="row"><div class="caption">Last Name</div><div><input type="text" size="20" name="04lastname" /></div></div>
+              <div class="row"><div class="caption">Full Name</div><div><input type="text" size="20" name="04fullname" /></div></div>
+              <div class="row"><div class="caption">Company</div><div><input type="text" size="20" name="05_company" /></div></div>
+              <div class="row"><div class="caption">Position</div><div><input type="text" size="20" name="06position" /></div></div>
+              <div class="row"><div class="caption">Address Line 1</div><div><input type="text" size="20" name="10address1" /></div></div>
+              <div class="row"><div class="caption">Address Line 2</div><div><input type="text" size="20" name="11address2" /></div></div>
+              <div class="row"><div class="caption">City</div><div><input type="text" size="20" name="13adr_city" /></div></div>
+              <div class="row"><div class="caption">State / Province</div><div><input type="text" size="20" name="14adrstate" /></div></div>
+              <div class="row"><div class="caption">Country</div><div><input type="text" size="20" name="15_country" /></div></div>
+              <div class="row"><div class="caption">Zip</div><div><input type="text" size="20" name="16addr_zip" /></div></div>
+              <div class="row"><div class="caption">Home Phone</div><div><input type="text" size="20" name="20homephon" /></div></div>
+              <div class="row"><div class="caption">Work Telephone</div><div><input type="text" size="20" name="21workphon" /></div></div>
+              <div class="row"><div class="caption">Fax</div><div><input type="text" size="20" name="22faxphone" /></div></div>
+              <div class="row"><div class="caption">Cell Phone</div><div><input type="text" size="20" name="23cellphon" /></div></div>
+              <div class="row"><div class="caption">E-mail</div><div><input type="text" size="20" name="24emailadr" /></div></div>
+              <div class="row"><div class="caption">Web Site</div><div><input type="text" size="20" name="25web_site" /></div></div>
+              <div class="row"><div class="caption">User ID</div><div><input type="text" size="20" name="30_user_id" /></div></div>
+              <div class="row"><div class="caption">Password</div><div><input type="password" size="20" name="31password" /></div></div>
+            </div>
+            <div class="col">
+              <div class="row">
+                <div class="caption">Credit Card Type</div>
+                <div>
+                  <select name="40cc__type">
+                    <option value="0" selected>(Select Card Type)</option>
+                    <option value="9">Visa (Preferred)</option>
+                    <option value="6">Master Card</option>
+                    <option value="1">American Express</option>
+                    <option value="4">Discover</option>
+                    <option value="19">Diners Club</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row"><div class="caption">Credit Card Number</div><div><input type="text" size="20" name="41ccnumber" /></div></div>
+              <div class="row"><div class="caption">Card Verification Code</div><div><input type="text" size="3" name="43cvc" /></div></div>
+              <div class="row">
+                <div class="caption">Card Expiration Date</div>
+                <div>
+                  <select name="42ccexp_mm">
+                    <option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option>
+                    <option value="5">05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option>
+                    <option value="9">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                  </select>
+                  &nbsp;
+                  <select name="43ccexp_yy">
+                    <option value="2019">2019</option><option value="2020">2020</option><option value="2021">2021</option><option value="2022">2022</option>
+                    <option value="2023">2023</option><option value="2024">2024</option><option value="2025">2025</option><option value="2026">2026</option>
+                    <option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option>
+                    <option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option>
+                    <option value="2035">2035</option><option value="2036">2036</option><option value="2037">2037</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row"><div class="caption">Card User Name</div><div><input type="text" size="20" name="44cc_uname" /></div></div>
+              <div class="row"><div class="caption">Card Issuing Bank</div><div><input type="text" size="20" name="45ccissuer" /></div></div>
+              <div class="row"><div class="caption">Card Customer Service Phone</div><div><input type="text" size="20" name="46cccstsvc" /></div></div>
+              <div class="row"><div class="caption">Sex</div><div><input type="text" size="20" name="60pers_sex" /></div></div>
+              <div class="row"><div class="caption">Social Security Number</div><div><input type="text" size="20" name="61pers_ssn" /></div></div>
+              <div class="row"><div class="caption">Driver License Number</div><div><input type="text" size="20" name="62driv_lic" /></div></div>
+              <div class="row">
+                <div class="caption">Date Of Birth</div>
+                <div>
+                  <select name="66mm">
+                    <option value="0">Month</option>
+                    <option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Apr</option>
+                    <option value="5">May</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Aug</option>
+                    <option value="9">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option>
+                  </select>
+                  <select name="67dd">
+                    <option value="0">Day</option>
+                    <option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option>
+                    <option value="5">05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option>
+                    <option value="9">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                    <option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option>
+                    <option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                    <option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option>
+                    <option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option>
+                    <option value="29">29</option><option value="30">30</option><option value="31">31</option>
+                  </select>
+                  <select name="68yy">
+                    <option value="0">Year</option>
+                    <!-- YEARS -->
+                  </select>
+                </div>
+              </div>
+              <div class="row"><div class="caption">Age</div><div><input type="text" size="20" name="66pers_age" /></div></div>
+              <div class="row"><div class="caption">Birth Place</div><div><input type="text" size="20" name="67birth_pl" /></div></div>
+              <div class="row"><div class="caption">Income</div><div><input type="text" size="20" name="68__income" /></div></div>
+              <div class="row"><div class="caption">Custom Message</div><div><input type="text" size="20" name="71__custom" /></div></div>
+              <div class="row"><div class="caption">Comments</div><div><input type="text" size="20" name="72__commnt" /></div></div>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" id="fixture-submit">Submit (prevented)</button>
+            <input type="reset" value="Reset" />
+            <span class="note" id="fixture-counter" data-count="0">Submit attempts: 0</span>
+          </div>
+        </form>
+        <p class="note">Offline fixture with own markup. The form has no real submit handler; the counter must stay at zero when FillForge fills it.</p>
+      </div>
+    </main>
+    <script>
+      (function () {
+        var years = document.querySelector('select[name="68yy"]');
+        if (years) {
+          for (var y = 1920; y <= 2030; y++) {
+            var opt = document.createElement('option');
+            opt.value = String(y);
+            opt.textContent = String(y);
+            years.appendChild(opt);
+          }
+        }
+        var form = document.getElementById('all-fields-form');
+        var counter = document.getElementById('fixture-counter');
+        var attempts = 0;
+        function bump(kind) {
+          attempts += 1;
+          if (counter) {
+            counter.dataset.count = String(attempts);
+            counter.textContent = 'Submit attempts: ' + attempts + ' (' + kind + ')';
+          }
+          document.body.dataset.submitted = 'true';
+        }
+        if (form) {
+          form.addEventListener('submit', function (event) { event.preventDefault(); bump('submit'); });
+          form.addEventListener('reset', function () { bump('reset'); });
+        }
+        window.__fillForgeFixture = { get submitAttempts() { return attempts; } };
+      })();
+    </script>
+  </body>
+</html>

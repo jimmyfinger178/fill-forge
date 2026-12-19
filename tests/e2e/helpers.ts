@@ -48,14 +48,25 @@ export async function launchWithExtension(): Promise<ExtensionSession> {
 export async function openPopupForDemo(session: ExtensionSession, demoUrlPrefix = DEMO_URL): Promise<Page> {
   const page = await session.context.newPage();
   await page.setViewportSize({ width: 420, height: 760 });
-  await page.addInitScript((urlPrefix: string) => {
+  await page.addInitScript((prefix: string) => {
     const tabsApi = (globalThis as unknown as { chrome: typeof chrome }).chrome.tabs;
     const originalQuery = tabsApi.query.bind(tabsApi);
+    let fallbackTab: chrome.tabs.Tab[] = [];
     (tabsApi as unknown as { query: (q: unknown) => Promise<unknown> }).query = async (query: unknown) => {
       const q = query as { active?: boolean; url?: string } | undefined;
       if (q && q.active) {
-        const found = await originalQuery({ url: urlPrefix + '*' });
-        if (found.length > 0) return found;
+        const found = await originalQuery({ url: prefix + '*' });
+        if (found.length > 0) {
+          fallbackTab = found;
+          return found;
+        }
+        // Chrome commits same-document navigations asynchronously: right after a page reload the
+        // tab URI can briefly stop matching the url filter. Reuse the tab matched last time.
+        if (fallbackTab.length > 0) {
+          const fresh = await originalQuery({});
+          const stillThere = fallbackTab.filter((tab) => fresh.some((t) => t.id === tab.id));
+          if (stillThere.length > 0) return stillThere;
+        }
       }
       return originalQuery(query as Parameters<typeof originalQuery>[0]);
     };
