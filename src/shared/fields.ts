@@ -86,7 +86,9 @@ export type DataType =
   | 'swift'
   | 'bankAccount'
   | 'usRouting'
-  | 'nationalInsurance';
+  | 'nationalInsurance'
+  /** Radio group without a persona-linked semantic (deterministic free choice). Not a generator type. */
+  | 'choice';
 
 export const DATA_TYPES: readonly DataType[] = [
   'firstName',
@@ -168,6 +170,7 @@ export const DATA_TYPES: readonly DataType[] = [
   'bankAccount',
   'usRouting',
   'nationalInsurance',
+  'choice',
 ];
 
 /** Kinds of controls the content engine knows how to describe. */

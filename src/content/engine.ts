@@ -163,6 +163,10 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
           dataType,
           generated: planned.generated,
           checked: planned.checked,
+          ...(planned.choiceKind !== undefined ? { choiceKind: planned.choiceKind } : {}),
+          ...(planned.titleFromPersona !== undefined ? { titleFromPersona: planned.titleFromPersona } : {}),
+          seed: request.seed,
+          profileId: request.profileId,
           deadlineAt: strategy.id === 'aria-combobox' ? Math.min(deadlineAt, now() + timeouts.comboboxMs) : deadlineAt,
           now,
         };

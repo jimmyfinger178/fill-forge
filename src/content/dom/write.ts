@@ -87,3 +87,15 @@ export function checkCheckbox(el: Element): { canceled: boolean; checked: boolea
   const checked = isChecked(el);
   return { canceled: !checked, checked };
 }
+
+/**
+ * Sets `checked` through the native setter and fires input + change.
+ * Used for radio groups (no synthetic click on the page, page-level getters are not invoked).
+ */
+export function setCheckedNative(el: Element, checked: boolean): WriteResult {
+  const setter = findNativeSetter(el, 'checked');
+  if (!setter) throw new Error('Не найден способ записи состояния для этого элемента');
+  focusElement(el);
+  setter.call(el, checked);
+  return { canceled: dispatchFieldEvents(el, ['input', 'change']) };
+}

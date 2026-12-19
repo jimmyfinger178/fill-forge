@@ -13,4 +13,6 @@ export interface Candidate {
   /** Hard skip reason detected before classification; null for fillable candidates. */
   guard: ReasonCode | null;
   detail: string | null;
+  /** For radio groups: every radio in the group (the representative is `element`). */
+  members?: Element[];
 }

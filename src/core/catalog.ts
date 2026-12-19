@@ -252,7 +252,7 @@ export function createCatalog(): CoreCatalog {
   const generators = buildGenerators();
   // Register edge generators for types that are added later without an explicit builder.
   for (const type of VALID_TYPES) {
-    if (type === 'consent') continue;
+    if (type === 'consent' || type === 'choice') continue;
     if (!generators.has(`edge:${type}`)) generators.register(createEdgeGenerator(type));
   }
   const profiles = buildProfiles(generators);

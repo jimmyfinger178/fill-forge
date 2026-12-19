@@ -132,6 +132,25 @@
             <label class="check"><input type="checkbox" name="agree_news" /> Хочу получать новости (необязательно)</label>
           </fieldset>
 
+          <div class="grid">
+            <fieldset class="field radios">
+              <legend>Пол</legend>
+              <label class="check"><input type="radio" name="gender" value="male" /> Мужской</label>
+              <label class="check"><input type="radio" name="gender" value="female" /> Женский</label>
+            </fieldset>
+            <fieldset class="field radios">
+              <legend>Обращение</legend>
+              <label class="check"><input type="radio" name="salutation" value="mr" /> Г-н</label>
+              <label class="check"><input type="radio" name="salutation" value="ms" /> Г-жа</label>
+            </fieldset>
+            <fieldset class="field radios">
+              <legend>Способ доставки</legend>
+              <label class="check"><input type="radio" name="delivery" value="courier" /> Курьер</label>
+              <label class="check"><input type="radio" name="delivery" value="pickup" checked /> Самовывоз</label>
+              <label class="check"><input type="radio" name="delivery" value="post" disabled /> Почта (недоступно)</label>
+            </fieldset>
+          </div>
+
           <div class="actions">
             <button type="submit" id="submit-button" class="btn primary">Отправить форму</button>
             <button type="reset" id="reset-button" class="btn">Сбросить</button>

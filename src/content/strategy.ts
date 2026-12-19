@@ -16,6 +16,13 @@ export interface StrategyContext {
   generated: string | null;
   /** Whether a checkbox should be ticked (consent fields). */
   checked: boolean | null;
+  /** How a radio group is chosen: persona-linked ('persona') or a free deterministic pick ('free'). */
+  choiceKind?: 'persona' | 'free';
+  /** Persona salutation for title radio groups (persona-linked). */
+  titleFromPersona?: string;
+  /** Seed and profile for deterministic radio choices (the field stream is derived from them). */
+  seed: string;
+  profileId: string;
   /** Absolute timestamp (ms) after which the engine stops waiting. */
   deadlineAt: number;
   now: () => number;

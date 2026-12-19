@@ -25,7 +25,7 @@ const MAX_LABEL_LENGTH = 80;
 const NON_FIELD_INPUT_TYPES = new Set(['submit', 'image', 'reset', 'button']);
 // 'month' and 'datetime-local' are not supported either: the generator produces a full
 // date (YYYY-MM-DD) which the browser would reject for those input types.
-const UNSUPPORTED_INPUT_TYPES = new Set(['file', 'radio', 'range', 'color', 'time', 'week', 'month', 'datetime-local']);
+const UNSUPPORTED_INPUT_TYPES = new Set(['file', 'range', 'color', 'time', 'week', 'month', 'datetime-local']);
 
 function cleanText(raw: string | null | undefined): string {
   if (!raw) return '';
@@ -195,7 +195,6 @@ function guardFor(el: Element, control: ControlKind, inputType: string | null): 
   // Submit-like and file inputs are always reported as such, regardless of visibility.
   if (inputType === 'file') return { guard: 'file_input', detail: null };
   if (isHiddenForUser(el)) return { guard: 'hidden', detail: null };
-  if (inputType === 'radio') return { guard: 'unsupported_control', detail: 'radio' };
   if (inputType !== null && UNSUPPORTED_INPUT_TYPES.has(inputType)) return { guard: 'unsupported_control', detail: inputType };
   if (isDisabled(el)) return { guard: 'disabled', detail: null };
   if (isReadonly(el)) return { guard: 'readonly', detail: null };
@@ -216,26 +215,85 @@ interface WalkState {
   maxCandidates: number;
   maxDepth: number;
   occurrences: Map<string, number>;
+  /** Representative of each radio group, keyed by root scope + form owner + name. */
+  radioGroups: Map<string, Candidate>;
+  forms: Map<Element, number>;
 }
 
-function addCandidate(state: WalkState, element: Element, frame: 'top' | 'iframe', control: ControlKind, scope: string): void {
+/**
+ * Label of a radio group: <fieldset> > <legend> first, then a radiogroup
+ * aria-label/aria-labelledby, then a short contextual caption, then the name.
+ * Structural text only; never field values.
+ */
+function extractRadioGroupLabel(rep: Element, control: ControlKind, root: Document | ShadowRoot): string {
+  // Nearest fieldset within the same root (do not cross shadow boundaries via nextAncestorElement).
+  let node: Element | null = rep.parentElement;
+  while (node && node !== (root as unknown as Element)) {
+    if (node.tagName === 'FIELDSET') {
+      for (const child of Array.from(node.children)) {
+        if (child.tagName === 'LEGEND') {
+          const legend = cleanText(child.textContent);
+          if (legend) return legend;
+        }
+      }
+      const fsLabel = cleanText(node.getAttribute('aria-label')) || labelFromIds(node, 'aria-labelledby', root);
+      if (fsLabel) return fsLabel;
+      break;
+    }
+    node = node.parentElement;
+  }
+  const group = rep.closest('[role="radiogroup"]');
+  if (group) {
+    const groupLabel = cleanText(group.getAttribute('aria-label')) || labelFromIds(group, 'aria-labelledby', root);
+    if (groupLabel) return groupLabel;
+  }
+  const contextual = contextualLabel(node ?? rep, root);
+  if (contextual) return contextual;
+  const own = extractLabel(rep, control);
+  if (own && own !== cleanText(rep.getAttribute('name'))) return own;
+  return cleanText(rep.getAttribute('name') || rep.getAttribute('id'));
+}
+
+function radioGuard(members: readonly Element[]): { guard: ReasonCode | null; detail: string | null } {
+  // CAPTCHA and hidden apply to the group as a whole; disabled/hidden options are filtered
+  // by the radio strategy, so a group is skipped as disabled only when every option is disabled.
+  if (members.some((m) => isInsideCaptcha(m))) return { guard: 'captcha', detail: null };
+  if (members.every((m) => isHiddenForUser(m))) return { guard: 'hidden', detail: null };
+  if (members.every((m) => isDisabled(m))) return { guard: 'disabled', detail: null };
+  // Readonly does not apply to native radios (the attribute is ignored by browsers),
+  // so it is not a group guard; aria-readonly on every option is honoured by the strategy.
+  return { guard: null, detail: null };
+}
+
+function addCandidate(state: WalkState, element: Element, frame: 'top' | 'iframe', control: ControlKind, scope: string, members?: Element[]): Candidate | null {
   if (state.candidates.length >= state.maxCandidates) {
     state.truncated = true;
-    return;
+    return null;
   }
   const descriptor = buildDescriptor(element, control);
   const inputType = descriptor.inputType;
-  const { guard, detail } = guardFor(element, control, inputType);
+  let guard: ReasonCode | null;
+  let detail: string | null;
+  if (control === 'radio' && members && members.length > 0) {
+    // One candidate per radio group: the label is the group caption (fieldset legend, etc.).
+    descriptor.label = extractRadioGroupLabel(element, control, getRoot(element));
+    ({ guard, detail } = radioGuard(members));
+  } else {
+    ({ guard, detail } = guardFor(element, control, inputType));
+  }
   const signature = signatureOf(descriptor, control);
   const occurrenceKey = `${scope}|${signature}`;
   const occurrence = state.occurrences.get(occurrenceKey) ?? 0;
   state.occurrences.set(occurrenceKey, occurrence + 1);
   const index = state.candidates.length;
-  const key = `${index}:${signature}`;
+  // Stable key: scope + signature (+ occurrence suffix for duplicates). It does not depend
+  // on the field's position among other fields, so rules and deterministic choices survive
+  // unrelated page changes.
+  const key = occurrence === 0 ? `${scope}:${signature}` : `${scope}:${signature}#${occurrence}`;
   descriptor.key = key;
   descriptor.index = index;
   const label = descriptor.label || descriptor.name || `Поле ${index + 1}`;
-  state.candidates.push({
+  const candidate: Candidate = {
     key,
     element,
     frame,
@@ -243,7 +301,10 @@ function addCandidate(state: WalkState, element: Element, frame: 'top' | 'iframe
     label: label.slice(0, MAX_LABEL_LENGTH),
     guard,
     detail: guard === 'unsupported_control' && detail ? `Тип: ${detail}` : detail,
-  });
+  };
+  if (members && members.length > 0) candidate.members = [...members];
+  state.candidates.push(candidate);
+  return candidate;
 }
 
 function addStructuralSkip(state: WalkState, element: Element, frame: 'top' | 'iframe', reason: ReasonCode, label: string, detail: string | null): void {
@@ -318,6 +379,29 @@ function walkRoot(root: ParentNode, frame: 'top' | 'iframe', scope: string, dept
     }
 
     const control = detectControl(el);
+    if (control === 'radio') {
+      const name = (el.getAttribute('name') ?? '').trim();
+      const formEl = (el as HTMLInputElement).form ?? null;
+      let formId = 'none';
+      if (formEl) {
+        let id = state.forms.get(formEl);
+        if (id === undefined) {
+          id = state.forms.size;
+          state.forms.set(formEl, id);
+        }
+        formId = `f${id}`;
+      }
+      // Unnamed radios are never grouped with others (HTML semantics).
+      const groupKey = name !== '' ? `${scope}|${formId}|${name}` : `${scope}|anon|${state.visited}`;
+      const existing = state.radioGroups.get(groupKey);
+      if (existing) {
+        existing.members?.push(el);
+        continue;
+      }
+      const created = addCandidate(state, el, frame, 'radio', scope, [el]);
+      if (created) state.radioGroups.set(groupKey, created);
+      continue;
+    }
     if (control) {
       addCandidate(state, el, frame, control, scope);
     }
@@ -380,11 +464,21 @@ export function discoverFields(doc: Document, options: DiscoveryOptions = {}): D
     maxCandidates: options.maxCandidates ?? 400,
     maxDepth: options.maxDepth ?? 3,
     occurrences: new Map(),
+    radioGroups: new Map(),
+    forms: new Map(),
   };
   try {
     walkRoot(doc, 'top', 'd', 0, state, options);
   } catch {
     // Never let discovery throw into the page: return whatever was collected.
+  }
+  // Radio guards depend on the whole group, which is only complete after the walk.
+  for (const candidate of state.candidates) {
+    if (candidate.descriptor.control === 'radio' && candidate.members && candidate.members.length > 0) {
+      const groupGuard = radioGuard(candidate.members);
+      candidate.guard = groupGuard.guard;
+      candidate.detail = groupGuard.detail;
+    }
   }
   return { candidates: state.candidates, visited: state.visited, truncated: state.truncated };
 }

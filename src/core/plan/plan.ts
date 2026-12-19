@@ -16,6 +16,10 @@ export interface PlannedField {
   checked: boolean | null;
   /** Reason code for recognized fields that the chosen profile cannot fill (e.g. SSN in RU). */
   skipReason?: 'profile_missing';
+  /** Radio group type ('gender' | 'title') or a free deterministic choice. */
+  choiceKind?: 'persona' | 'free';
+  /** Persona salutation for persona-linked title radio groups. */
+  titleFromPersona?: string;
 }
 
 export interface FillPlan {
@@ -44,6 +48,24 @@ export function planField(
   }
   if (dataType === 'consent') {
     return { descriptor, dataType, generated: null, checked: profile.tickConsent ? true : null };
+  }
+  if (dataType === 'choice') {
+    // Radio groups without persona semantics: the strategy picks a free option from the field stream.
+    return { descriptor, dataType, generated: null, checked: null, choiceKind: 'free' };
+  }
+  if (descriptor.control === 'radio' && (dataType === 'gender' || dataType === 'title')) {
+    const persona = options.persona !== undefined
+      ? options.persona
+      : isPersonaProfile(profile.id)
+        ? getPersona(profile.id, seed, options.now)
+        : null;
+    if (persona) {
+      // Persona-linked radio group: the preferred value comes from the single persona
+      // (gender for both groups; salutation is the persona's own title).
+      return { descriptor, dataType, generated: persona.gender, checked: null, choiceKind: 'persona', ...(dataType === 'title' ? { titleFromPersona: persona.title } : {}) };
+    }
+    // Edge-cases has no persona: a free deterministic option (e.g. arbitrary salutation or gender).
+    return { descriptor, dataType, generated: null, checked: null, choiceKind: 'free' };
   }
   // A recognized type without a generator in this profile is skipped honestly.
   if (!profile.generators[dataType]) {

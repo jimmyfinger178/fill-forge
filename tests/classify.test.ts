@@ -160,11 +160,14 @@ describe('classifyField: control semantics', () => {
     expect(classifyField(d({ inputType: 'password', label: 'Имя' }))).toBe('password');
   });
 
-  it('textarea is multiline text, checkbox is consent, radio is unsupported', () => {
+  it('textarea is multiline text, checkbox is consent, radio groups are semantic or free choice', () => {
     expect(classifyField(d({ control: 'textarea', name: 'comment' }))).toBe('textarea');
     expect(classifyField(d({ control: 'textarea', name: 'email' }))).toBe('textarea');
     expect(classifyField(d({ control: 'checkbox', name: 'agree' }))).toBe('consent');
-    expect(classifyField(d({ control: 'radio', name: 'gender' }))).toBeNull();
+    expect(classifyField(d({ control: 'radio', name: 'gender' }))).toBe('gender');
+    expect(classifyField(d({ control: 'radio', name: 'salutation', label: 'Обращение' }))).toBe('title');
+    expect(classifyField(d({ control: 'radio', name: 'delivery', label: 'Способ доставки' }))).toBe('choice');
+    expect(classifyField(d({ control: 'radio', name: 'x', label: 'Пол' }))).toBe('gender');
     expect(classifyField(d({ control: 'contenteditable' }))).toBe('textarea');
   });
 

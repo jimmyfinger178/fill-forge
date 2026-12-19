@@ -2,6 +2,7 @@
 // Rules are data: an ordered list of matchers per data type. Extending detection
 // means adding a rule, not changing the engine.
 import type { DataType, FieldDescriptor } from '../../shared/fields';
+import { compactText } from '../../shared/text';
 
 export interface ClassificationRule {
   type: DataType;
@@ -777,7 +778,18 @@ export function classifyField(field: FieldDescriptor): DataType | null {
     return 'textarea';
   }
   if (field.control === 'radio') {
-    return null;
+    // Radio groups are semantic only when the group asks for gender or a salutation:
+    // the persona then picks the matching option (or the field is honestly skipped).
+    // Every other group is a free deterministic choice.
+    const signalsForRadio: Signals = {
+      ...signals,
+      autoTokens: [],
+      strongTokens: new Set([...tokenize(field.name), ...tokenize(field.id), ...tokenize(field.label)]),
+      strongRaw: `${field.name} ${field.id} ${field.label}`.toLowerCase(),
+    };
+    const best = pickBest({ ...field, autocomplete: '' }, signalsForRadio, 'strong');
+    if (best && (best.type === 'gender' || best.type === 'title')) return best.type;
+    return 'choice';
   }
   if (field.control === 'contenteditable') {
     return 'textarea';
@@ -830,6 +842,11 @@ export function classifyField(field: FieldDescriptor): DataType | null {
     return null;
   }
   return null;
+}
+
+/** Dropdown entry for radio option values in the rules picker (plain label, never HTML). */
+export function radioOptionTitle(raw: string | null | undefined): string {
+  return compactText(raw, 60);
 }
 
 export { tokenize };

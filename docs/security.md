@@ -27,7 +27,7 @@
   - опции списков.
 - Запрещены: `A`, `AREA`, `SUMMARY`, `button[type=submit|reset]`, `<button>` без типа внутри формы (по спецификации это submit), `<input type=submit|image|reset|button>`, обычные `<button type=button>` без признаков виджета, `role=button|link` без признаков виджета, а также любой элемент, вложенный в кнопку (иначе клик всплывёт на кнопку).
 - Клик по триггеру combobox дополнительно проходит проверку `clickRefusal` до открытия и по каждому варианту списка.
-- Чекбоксы отмечаются только настоящим кликом и только если они ещё не отмечены; `radio` не поддерживается.
+- Чекбоксы отмечаются только настоящим кликом и только если они ещё не отмечены. Radio-группы выбираются нативным сеттером `checked` с событиями `input`/`change`, без клика по странице; вариант внутри CAPTCHA-контейнера не трогается, `disabled`-варианты не выбираются.
 - `tests/engine.test.ts` («never submits forms…», «safeClick refuses…», «does not click a role=option if it is actually a native submit button») и e2e (счётчик `submitAttempts === 0`, счётчики нажатий на демо-странице) подтверждают это в jsdom и реальном Chromium.
 
 ## 3. CAPTCHA и защищённые зоны не трогаются

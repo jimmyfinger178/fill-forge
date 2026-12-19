@@ -69,7 +69,8 @@ function dateEdge(field: FieldDescriptor): string[] {
   return ['29.02.2024', '29.02.2023', '31.04.2025', '30.02.2024', '00.00.0000', '32.13.2024', '01.01.1900', '31.12.9999'];
 }
 
-const EDGE_BUILDERS: Record<DataType, EdgeBuilder> = {
+// `choice` is a radio-only semantic without a generator, so it is intentionally absent.
+const EDGE_BUILDERS: Record<Exclude<DataType, 'choice'>, EdgeBuilder> = {
   firstName: (ctx) => textEdge(ctx, ['А', 'Ярослава-Мария', '12345']),
   lastName: (ctx) => textEdge(ctx, ['Я', 'Иванов-Петров-Сидоров']),
   middleName: (ctx) => textEdge(ctx, ['О', 'Отчество\u0007с\u0000символом']),
@@ -186,7 +187,7 @@ const EDGE_BUILDERS: Record<DataType, EdgeBuilder> = {
   nationalInsurance: (ctx) => textEdge(ctx, ['', 'AB 12 34 56 C', '1234567890', 'abc']),
 };
 
-export function createEdgeGenerator(type: DataType): ValueGenerator {
+export function createEdgeGenerator(type: Exclude<DataType, 'choice'>): ValueGenerator {
   const build = EDGE_BUILDERS[type];
   return {
     id: `edge:${type}`,
@@ -199,6 +200,6 @@ export function createEdgeGenerator(type: DataType): ValueGenerator {
   };
 }
 
-export const EDGE_TYPES: readonly DataType[] = Object.keys(EDGE_BUILDERS) as DataType[];
+export const EDGE_TYPES: readonly Exclude<DataType, 'choice'>[] = Object.keys(EDGE_BUILDERS) as Exclude<DataType, 'choice'>[];
 
 export const EDGE_GENERATORS: readonly ValueGenerator[] = EDGE_TYPES.map(createEdgeGenerator);

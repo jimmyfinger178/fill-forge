@@ -6,6 +6,7 @@ import type { Candidate } from '../model';
 import type { FillStrategy } from '../strategy';
 import { AriaComboboxStrategy } from './combobox';
 import { CheckboxStrategy, NativeSelectStrategy } from './choices';
+import { RadioStrategy } from './radio';
 import { ContentEditableStrategy, TextareaStrategy, TextInputStrategy } from './text';
 
 export function createStrategyRegistry(): Registry<FillStrategy> {
@@ -15,6 +16,7 @@ export function createStrategyRegistry(): Registry<FillStrategy> {
   registry.register(new ContentEditableStrategy());
   registry.register(new CheckboxStrategy());
   registry.register(new NativeSelectStrategy());
+  registry.register(new RadioStrategy());
   registry.register(new AriaComboboxStrategy());
   return registry;
 }
