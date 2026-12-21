@@ -1,4 +1,4 @@
-// Shared Playwright helpers for the FillForge e2e suite.
+// Shared Playwright helpers for the Dummy Deck e2e suite.
 // The extension is loaded into a persistent Chromium context; tests drive both the
 // extension context and the demo page opened in a normal browser tab.
 import { chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
@@ -18,7 +18,7 @@ export interface ExtensionSession {
 }
 
 export async function launchWithExtension(): Promise<ExtensionSession> {
-  const userDataDir = await mkdtemp(join(tmpdir(), 'fillforge-e2e-'));
+  const userDataDir = await mkdtemp(join(tmpdir(), 'dummydeck-e2e-'));
   const context = await chromium.launchPersistentContext(userDataDir, {
     headless: false,
     viewport: { width: 1280, height: 900 },
@@ -133,8 +133,8 @@ export async function waitForConfirmed(session: ExtensionSession, hostname: stri
   await expect
     .poll(async () =>
       session.serviceWorker.evaluate(async (host) => {
-        const raw = await chrome.storage.local.get('fillforge:settings');
-        const settings = raw['fillforge:settings'] as { confirmedDomains?: Record<string, number> } | undefined;
+        const raw = await chrome.storage.local.get('dummydeck:settings');
+        const settings = raw['dummydeck:settings'] as { confirmedDomains?: Record<string, number> } | undefined;
         return Boolean(settings?.confirmedDomains && host in settings.confirmedDomains);
       }, hostname),
     )

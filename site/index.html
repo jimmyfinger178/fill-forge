@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FillForge — тестовые данные в веб-формы за один клик</title>
-    <meta name="description" content="FillForge — расширение для Chromium, которое заполняет веб-формы реалистичными тестовыми данными по клику. Ноль сети, минимальные разрешения, подробный отчёт по каждому полю. Бесплатное ядро, Pro для команд." />
+    <title>Dummy Deck — тестовые данные в веб-формы за один клик</title>
+    <meta name="description" content="Dummy Deck — расширение для Chromium, которое заполняет веб-формы реалистичными тестовыми данными по клику. Ноль сети, минимальные разрешения, подробный отчёт по каждому полю. Бесплатное ядро, Pro для команд." />
     <meta name="theme-color" content="#4338ca" />
-    <meta property="og:title" content="FillForge — тестовые данные в веб-формы за один клик" />
+    <meta property="og:title" content="Dummy Deck — тестовые данные в веб-формы за один клик" />
     <meta property="og:description" content="Заполняет формы реалистичными тестовыми данными по клику. Всё локально, без сети и телеметрии. Для QA и frontend-разработчиков." />
     <meta property="og:type" content="website" />
     <link rel="stylesheet" href="site.css" />
@@ -16,9 +16,9 @@
 
     <header class="site-header">
       <div class="wrap header-row">
-        <a class="brand" href="#top" aria-label="FillForge — на главную">
-          <span class="logo" aria-hidden="true">F</span>
-          <span>FillForge</span>
+        <a class="brand" href="#top" aria-label="Dummy Deck — на главную">
+          <span class="logo" aria-hidden="true">DD</span>
+          <span>Dummy Deck</span>
         </a>
         <nav class="nav" aria-label="Разделы страницы">
           <a href="#features">Возможности</a>
@@ -34,10 +34,10 @@
       <section class="hero" id="top">
         <div class="wrap hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow">Расширение для Chromium · Manifest V3 · v0.3.0</p>
-            <h1>Тестовые данные в веб-формы за один клик</h1>
+            <p class="eyebrow">Расширение для Chromium · Manifest V3 · v0.4.0</p>
+            <h1>Одна колода тестовых данных — одна и та же форма на каждом прогоне</h1>
             <p class="lead">
-              FillForge заполняет формы реалистичными вымышленными данными: связная персона, RU-документы с настоящими контрольными суммами, списки по смыслу, radio-группы и собственные правила для каждого поля. Всё работает локально — без сети, аккаунтов и телеметрии.
+              Dummy Deck заполняет веб-формы по явному клику: профиль и <code>seed</code> собирают связную вымышленную персону, а отчёт объясняет, что записано, что пропущено и почему. RU- и EN-документы с настоящими контрольными суммами, списки по смыслу, radio-группы, свои правила для полей, dry-run и очистка записанного. Всё локально — без сети, аккаунтов и телеметрии.
             </p>
             <div class="hero-actions">
               <a class="btn primary" href="https://github.com/jimmyfinger178/fill-forge/releases/latest">Скачать из GitHub Releases</a>
@@ -46,11 +46,12 @@
             <ul class="hero-facts">
               <li>Ноль сетевых запросов</li>
               <li>Разрешения: только <code>activeTab</code>, <code>storage</code>, <code>scripting</code>, <code>contextMenus</code></li>
+              <li>Горячие клавиши <code>Alt+Shift+F</code> / <code>Alt+Shift+G</code></li>
               <li>Ядро под MIT, исходный код открыт</li>
             </ul>
           </div>
           <figure class="hero-shot">
-            <img src="screenshots/demo-filled.png" width="1280" height="900" alt="Демо-страница FillForge после заполнения профилем «Валидный пользователь RU»" />
+            <img src="screenshots/demo-filled.png" width="1280" height="900" alt="Демо-страница Dummy Deck после заполнения профилем «Валидный пользователь RU»" />
             <figcaption>Демо-форма после заполнения профилем «Валидный пользователь RU».</figcaption>
           </figure>
         </div>
@@ -60,7 +61,7 @@
         <div class="wrap band-grid">
           <div class="band-item">
             <h2>Только запись</h2>
-            <p>FillForge не читает то, что вы или страница уже ввели в поля. Значения не попадают в отчёт, логи и оверлеи.</p>
+            <p>Dummy Deck не читает то, что вы или страница уже ввели в поля. Значения не попадают в отчёт, логи и оверлеи.</p>
           </div>
           <div class="band-item">
             <h2>Формы не отправляются</h2>
@@ -69,6 +70,10 @@
           <div class="band-item">
             <h2>Отчёт по каждому полю</h2>
             <p>Каждое поле получает статус «Заполнено», «Пропущено» или «Неизвестно» с причиной на русском. Молчаливых пропусков нет.</p>
+          </div>
+          <div class="band-item">
+            <h2>Проверить, потом заполнить</h2>
+            <p>Кнопка «Проверить страницу» показывает план без записи на страницу, а «Очистить заполненное» убирает только то, что записал последний запуск. Значения полей при этом не читаются.</p>
           </div>
         </div>
       </section>
@@ -99,12 +104,20 @@
               <p>Кнопка «Выбрать поле на странице» запускает на вкладке подсветку полей. Клик по полю открывает панель: подпись, генератор из каталога или фиксированное значение. Правило хранится для текущего домена, применяется после guards и до классификатора, может заполнить нераспознанное поле и не обходит CAPTCHA, скрытые и отключённые поля.</p>
             </article>
             <article class="card">
+              <h3>Проверка и очистка</h3>
+              <p>«Проверить страницу» (dry-run) показывает, какие поля будут заполнены, ничего не записывая и не сохраняя отчёт. «Очистить заполненное» удаляет только значения последнего запуска на той же странице: текст очищается, <code>range</code> возвращается к <code>min</code>, <code>color</code> — к <code>#000000</code>.</p>
+            </article>
+            <article class="card">
+              <h3>Горячие клавиши и типы полей</h3>
+              <p><code>Alt+Shift+F</code> заполняет форму сохранёнными профилем и seed, <code>Alt+Shift+G</code> генерирует новый seed и заполняет (обе комбинации переназначаются). Кроме текста, <code>date</code>, <code>number</code>, <code>select</code>, combobox и radio поддерживаются <code>time</code>, <code>month</code>, <code>range</code> и <code>color</code>.</p>
+            </article>
+            <article class="card">
               <h3>Наборы правил и экспорт отчёта <span class="pill pro">Pro</span></h3>
-              <p>Несколько именованных наборов правил на домен (например, «QA» и «Регресс»), переключение активного набора, импорт и экспорт наборов в JSON <code>fillforge.rules/v1</code> со строгой валидацией. Экспорт отчёта в JSON и CSV для баг-репорта — без значений полей и с защитой CSV от formula-injection.</p>
+              <p>Несколько именованных наборов правил на домен (например, «QA» и «Регресс»), переключение активного набора, импорт и экспорт наборов в JSON <code>dummydeck.rules/v1</code> со строгой валидацией. Экспорт отчёта в JSON и CSV для баг-репорта — без значений полей и с защитой CSV от formula-injection.</p>
             </article>
             <article class="card">
               <h3>Офлайн-лицензия</h3>
-              <p>Ключ <code>FF1-…</code> подписан ECDSA P-256 и проверяется через WebCrypto прямо в popup. Сеть не нужна. Доступны 14-дневный пробный период и публичный demo-ключ.</p>
+              <p>Ключ <code>DD1-…</code> подписан ECDSA P-256 и проверяется через WebCrypto прямо в popup. Сеть не нужна. Доступны 14-дневный пробный период и публичный demo-ключ.</p>
             </article>
             <article class="card">
               <h3>Минимальные разрешения</h3>
@@ -174,6 +187,12 @@
                   <td class="yes">Да</td>
                 </tr>
                 <tr>
+                  <th scope="row"><code>time</code>/<code>month</code>/<code>range</code>/<code>color</code>, dry-run, «Очистить заполненное», горячие клавиши</th>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                  <td class="yes">Да</td>
+                </tr>
+                <tr>
                   <th scope="row">Пользовательские правила полей и picker на странице</th>
                   <td class="yes">Да</td>
                   <td class="yes">Да</td>
@@ -192,7 +211,7 @@
                   <td class="yes">Да</td>
                 </tr>
                 <tr>
-                  <th scope="row">Импорт и экспорт наборов <code>fillforge.rules/v1</code></th>
+                  <th scope="row">Импорт и экспорт наборов <code>dummydeck.rules/v1</code></th>
                   <td class="no">Нет</td>
                   <td class="yes">Да</td>
                   <td class="yes">Да</td>
@@ -232,11 +251,11 @@
             <div class="note" id="demo">
               <h3>DEMO-ключ</h3>
               <p>Для знакомства с Pro опубликован демо-ключ (до 31.12.2030). Он публичный по замыслу, в интерфейсе помечается «DEMO-лицензия» и не является коммерческой лицензией.</p>
-              <pre class="key" aria-label="Публичный demo-ключ">FF1-eyJ2IjoxLCJpZCI6ImRlbW8tMjAyNi1wdWJsaWMiLCJlZGl0aW9uIjoiZGVtbyIsIm5hbWUiOiJGaWxsRm9yZ2UgRGVtbyIsInNlYXRzIjoxLCJpYXQiOjE3OTc3MDgyNzUsImV4cCI6MTkyNDk5MTk5OX0.oCcy4BNyNBsi9vZMZfJLiexHNt3SyHRwMiTuGV9cJDCtmIn4HoKyWX2h-xUNpjr57y6PGZHI4d10DBf9BLnhBA</pre>
+              <pre class="key" aria-label="Публичный demo-ключ">DD1-eyJ2IjoxLCJpZCI6ImRlbW8tMjAyNi1wdWJsaWMiLCJlZGl0aW9uIjoiZGVtbyIsIm5hbWUiOiJEdW1teSBEZWNrIERlbW8iLCJzZWF0cyI6MSwiaWF0IjoxNzk3NzA4Mjc1LCJleHAiOjE5MjQ5OTE5OTl9.F8X-g_MqTCkkD-RLd5pVJjU8n6MzY1lhe-r3GnvHOoteShrJez2772nDjyUHYe44_yHN_dRg_7kklREP4mQtqg</pre>
             </div>
           </div>
 
-          <p class="muted small">Почему такие цены и сравнение с Fake Filler и Fake Data — в <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/pricing.md">docs/pricing.md</a>. Возврат — 14 дней при технической проблеме, условия в <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/monetization.md">docs/monetization.md</a>.</p>
+          <p class="muted small">Почему такие цены и нейтральное сравнение с Fake Filler, Fake Data, FillForge (Mirana Apps) и FormForge — в <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/pricing.md">docs/pricing.md</a>. Планы развития — в <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/roadmap.md">docs/roadmap.md</a>. Возврат — 14 дней при технической проблеме, условия в <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/monetization.md">docs/monetization.md</a>.</p>
         </div>
       </section>
 
@@ -245,11 +264,11 @@
           <div>
             <h2 class="section-title">Установка</h2>
             <ol class="steps">
-              <li>Скачайте <code>fill-forge-0.3.0.zip</code> со страницы <a href="https://github.com/jimmyfinger178/fill-forge/releases/latest">GitHub Releases</a>.</li>
+              <li>Скачайте <code>dummy-deck-0.4.0.zip</code> со страницы <a href="https://github.com/jimmyfinger178/fill-forge/releases/latest">GitHub Releases</a>.</li>
               <li>Распакуйте архив в отдельную папку — внутри должен лежать <code>manifest.json</code>.</li>
               <li>Откройте <code>chrome://extensions</code> (в Edge, Яндекс Браузере или другом Chromium — его страницу расширений).</li>
               <li>Включите «Режим разработчика» и нажмите «Загрузить распакованное расширение», выберите папку с <code>manifest.json</code>.</li>
-              <li>Откройте страницу с формой, нажмите иконку FillForge, подтвердите домен и нажмите «Заполнить форму».</li>
+              <li>Откройте страницу с формой, нажмите иконку Dummy Deck, подтвердите домен и нажмите «Заполнить форму».</li>
             </ol>
             <p class="muted">Также доступна сборка из исходников: <code>npm ci &amp;&amp; npm run build</code> → папка <code>dist/</code>.</p>
           </div>
@@ -260,7 +279,7 @@
               <li>Бесплатный путь без оплаты: соберите расширение из исходников и запустите <code>npm run verify</code> и <code>npm run test:e2e</code>.</li>
               <li>Pro-функции в учебных целях откройте кнопкой «Попробовать Pro — 14 дней» или <a href="#demo">публичным demo-ключом</a>.</li>
               <li>Условия использования: ядро — MIT; исходники <code>src/pro/</code> — <code>LICENSE-PRO</code> (source-available для оценки и учёбы, коммерческое использование требует лицензии).</li>
-              <li>Документация: <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/architecture.md">архитектура</a>, <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/security.md">безопасность</a>, <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/limitations.md">ограничения</a>.</li>
+              <li>Документация: <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/architecture.md">архитектура</a>, <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/security.md">безопасность</a>, <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/limitations.md">ограничения</a>, <a href="https://github.com/jimmyfinger178/fill-forge/blob/main/docs/roadmap.md">планы развития</a>.</li>
             </ul>
           </div>
         </div>
@@ -270,7 +289,7 @@
         <div class="wrap two-col">
           <div>
             <h2 class="section-title">Приватность</h2>
-            <p><strong>FillForge не собирает, не передаёт и не продаёт персональные данные.</strong> В расширении нет сетевых запросов, аналитики, рекламы, удалённых шрифтов и кода.</p>
+            <p><strong>Dummy Deck не собирает, не передаёт и не продаёт персональные данные.</strong> В расширении нет сетевых запросов, аналитики, рекламы, удалённых шрифтов и кода.</p>
             <ul class="checklist">
               <li>Настройки, правила полей, лицензия и последний отчёт (без значений полей) хранятся только в <code>chrome.storage.local</code>/<code>session</code> на вашем устройстве.</li>
               <li><code>storage.sync</code> не используется — данные не уходят в аккаунт браузера.</li>
@@ -289,6 +308,7 @@
               <li><strong>Преподавателям и студентам:</strong> открытый код, тесты и аудит безопасности как учебный материал.</li>
             </ul>
             <p class="callout"><strong>Только тестовые данные.</strong> Все значения вымышленные. Номера карт проходят алгоритм Луна на тестовых BIN — никогда не используйте их для реальных платежей.</p>
+            <p class="callout"><strong>Чем Dummy Deck не является:</strong> это не менеджер паролей и не автозаполнитель ваших реальных данных, не средство обхода CAPTCHA, не облачный AI-сервис и не «отмена заполнения» с восстановлением прежних значений. Существует другое расширение FillForge (Mirana Apps) — это отдельный продукт, не связанный с Dummy Deck.</p>
           </div>
         </div>
       </section>
@@ -302,7 +322,7 @@
               <p>Нет. В коде нет <code>fetch</code>, <code>XMLHttpRequest</code>, <code>WebSocket</code>, <code>sendBeacon</code> и внешних URL. Манифест не запрашивает <code>host_permissions</code>. Это проверяется автоматическим аудитом <code>npm run check:security</code> на каждом коммите.</p>
             </details>
             <details>
-              <summary>FillForge может прочитать, что я ввёл в форму?</summary>
+              <summary>Dummy Deck может прочитать, что я ввёл в форму?</summary>
               <p>Нет. Расширение только записывает значения нативными сеттерами и никогда не читает DOM-свойство <code>.value</code>; в тестах это проверяется подменой сеттеров на прототипах, а в аудите — сканером исходников.</p>
             </details>
             <details>
@@ -311,7 +331,7 @@
             </details>
             <details>
               <summary>Что даёт Pro и сколько он стоит?</summary>
-              <p>Pro открывает несколько именованных наборов правил на домен, импорт и экспорт наборов <code>fillforge.rules/v1</code> и экспорт отчёта в JSON/CSV. Цена — 1 990 ₽ или $29 в год за место; Team на 5 мест — 6 990 ₽ или $99 в год. Ядро и набор правил по умолчанию (без лимита правил) бесплатны.</p>
+              <p>Pro открывает несколько именованных наборов правил на домен, импорт и экспорт наборов <code>dummydeck.rules/v1</code> и экспорт отчёта в JSON/CSV. Цена — 1 990 ₽ или $29 в год за место; Team на 5 мест — 6 990 ₽ или $99 в год. Ядро и набор правил по умолчанию (без лимита правил) бесплатны.</p>
             </details>
             <details>
               <summary>Как попробовать Pro без оплаты?</summary>
@@ -319,7 +339,7 @@
             </details>
             <details>
               <summary>Как проходит оплата и выдача ключа?</summary>
-              <p>Вы оставляете GitHub Issue по шаблону «Запрос лицензии». Владелец отвечает с реквизитами: ЮKassa или Boosty для России, Gumroad или Lemon Squeezy для других стран. После оплаты ключ <code>FF1-…</code> выпускается скриптом и отправляется вам лично. Обычно это занимает 1–2 рабочих дня.</p>
+              <p>Вы оставляете GitHub Issue по шаблону «Запрос лицензии». Владелец отвечает с реквизитами: ЮKassa или Boosty для России, Gumroad или Lemon Squeezy для других стран. После оплаты ключ <code>DD1-…</code> выпускается скриптом и отправляется вам лично. Обычно это занимает 1–2 рабочих дня.</p>
             </details>
             <details>
               <summary>Можно ли вернуть деньги?</summary>
@@ -328,6 +348,18 @@
             <details>
               <summary>Лицензия работает без интернета?</summary>
               <p>Да. Ключ подписан ECDSA P-256 и проверяется локально через WebCrypto при активации и при каждом открытии popup. Сеть для проверки не используется. Ключ действует до даты, вшитой в его подписанный payload; удалённо отозвать ключ нельзя.</p>
+            </details>
+            <details>
+              <summary>Почему расширение называется Dummy Deck и это не FillForge?</summary>
+              <p>«Колода» (deck) — это профиль и <code>seed</code>, из которых детерминированно собирается одна и та же персона и один и тот же набор тестовых значений. Раньше проект назывался FillForge, но под этим именем уже существует другое расширение от Mirana Apps — чтобы не путать пользователей, проект переименован в Dummy Deck. Старые настройки и правила переносятся автоматически.</p>
+            </details>
+            <details>
+              <summary>Можно сначала посмотреть, что будет заполнено, и убрать заполненное?</summary>
+              <p>Да. «Проверить страницу» (dry-run) показывает план по полям, ничего не записывая и не сохраняя отчёт. «Очистить заполненное» удаляет только значения последнего запуска на той же странице: значения, которые были в полях до заполнения, не читались и не восстанавливаются.</p>
+            </details>
+            <details>
+              <summary>Какие горячие клавиши есть?</summary>
+              <p><code>Alt+Shift+F</code> — заполнить форму сохранёнными профилем и seed, <code>Alt+Shift+G</code> — сгенерировать новый seed и заполнить. Комбинации можно переназначить на странице <code>chrome://extensions/shortcuts</code>. Дополнительных разрешений горячие клавиши не требуют.</p>
             </details>
             <details>
               <summary>Какие браузеры поддерживаются?</summary>
@@ -349,7 +381,7 @@
     <footer class="site-footer">
       <div class="wrap footer-row">
         <div>
-          <p><strong>FillForge</strong> · v0.3.0 · <span class="muted">Только тестовые данные. Всё локально.</span></p>
+          <p><strong>Dummy Deck</strong> · v0.4.0 · <span class="muted">Только тестовые данные. Всё локально.</span></p>
           <p class="muted small">Ядро — MIT · <code>src/pro/</code> — LICENSE-PRO (source-available).</p>
         </div>
         <nav class="footer-links" aria-label="Ссылки">

@@ -6,7 +6,7 @@ import { USER_ERROR_TEXT } from '../shared/reasons.ru';
 import type { UserErrorCode } from '../shared/result';
 import type { Settings } from './storage';
 
-export const CONTEXT_MENU_ID = 'fillforge-fill-form';
+export const CONTEXT_MENU_ID = 'dummydeck-fill-form';
 
 export type InjectResult =
   | { ok: true }
@@ -183,7 +183,7 @@ export function registerContextMenu(): void {
     menus.removeAll(() => {
       // removeAll's callback fires even if the menu did not exist; lastError must be read.
       void chrome.runtime.lastError;
-      menus.create({ id: CONTEXT_MENU_ID, title: 'Заполнить форму тестовыми данными (FillForge)', contexts: ['page', 'editable'] });
+      menus.create({ id: CONTEXT_MENU_ID, title: 'Заполнить форму тестовыми данными (Dummy Deck)', contexts: ['page', 'editable'] });
     });
   } catch {
     // ignore
@@ -196,7 +196,7 @@ export async function saveSessionReport(report: unknown): Promise<void> {
   try {
     const area = chrome.storage.session as unknown as { set(items: Record<string, unknown>): Promise<void> } | undefined;
     if (!area) return;
-    await area.set({ 'fillforge:sessionReport': report });
+    await area.set({ 'dummydeck:sessionReport': report });
   } catch {
     // ignore
   }

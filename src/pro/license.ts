@@ -1,6 +1,6 @@
-// License verification for FillForge Pro.
+// License verification for Dummy Deck Pro.
 //
-// Keys look like FF1-<base64url(payloadJSON)>.<base64url(signature)> and are signed with
+// Keys look like DD1-<base64url(payloadJSON)>.<base64url(signature)> and are signed with
 // ECDSA P-256 + SHA-256 over the ASCII bytes of the base64url payload segment. Verification
 // uses WebCrypto (crypto.subtle.verify) with the embedded public key; the private key is
 // never part of the repository or the shipped bundle. Verification is fully offline.
@@ -29,7 +29,7 @@ export type LicenseCheck =
 export const TRIAL_DAYS = 14;
 export const DAY_MS = 86_400_000;
 
-const KEY_PREFIX = 'FF1-';
+const KEY_PREFIX = 'DD1-';
 const MAX_KEY_LENGTH = 4096;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
 
@@ -99,10 +99,10 @@ export function parseLicenseKey(rawKey: string): { ok: true; parsed: ParsedLicen
   if (key.length === 0) return { ok: false, reason: 'Ключ пуст.' };
   if (key.length > MAX_KEY_LENGTH) return { ok: false, reason: 'Ключ слишком длинный.' };
   if (/[\s\u0000-\u001f\u007f]/.test(key)) return { ok: false, reason: 'Ключ содержит недопустимые символы.' };
-  if (!key.startsWith(KEY_PREFIX)) return { ok: false, reason: 'Ключ должен начинаться с FF1-.' };
+  if (!key.startsWith(KEY_PREFIX)) return { ok: false, reason: 'Ключ должен начинаться с DD1-.' };
   const rest = key.slice(KEY_PREFIX.length);
   const parts = rest.split('.');
-  if (parts.length !== 2) return { ok: false, reason: 'Неверный формат ключа: ожидается FF1-<данные>.<подпись>.' };
+  if (parts.length !== 2) return { ok: false, reason: 'Неверный формат ключа: ожидается DD1-<данные>.<подпись>.' };
   const payloadSegment = parts[0] ?? '';
   const signatureSegment = parts[1] ?? '';
   if (payloadSegment.length === 0 || signatureSegment.length === 0) return { ok: false, reason: 'Неверный формат ключа: пустая часть.' };
@@ -167,7 +167,7 @@ export async function verifyLicenseKey(
   if (signature === 'unsupported') {
     return { status: 'unsupported', reason: 'Проверка подписи недоступна в этом окружении (нужен WebCrypto).' };
   }
-  if (signature === 'invalid') return { status: 'invalid', reason: 'Подпись ключа не совпадает с ключом FillForge.' };
+  if (signature === 'invalid') return { status: 'invalid', reason: 'Подпись ключа не совпадает с ключом Dummy Deck.' };
   const { payload } = parsedResult.parsed;
   const nowSeconds = Math.floor(nowMs / 1000);
   if (payload.exp <= nowSeconds) {

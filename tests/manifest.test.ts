@@ -27,6 +27,14 @@ describe('manifest (MV3 constraints)', () => {
     expect(manifest).not.toHaveProperty('update_url');
   });
 
+  it('declares keyboard shortcuts for fill and new-seed fill', () => {
+    const commands = manifest.commands as Record<string, { suggested_key?: { default?: string }; description?: string }>;
+    expect(Object.keys(commands).sort()).toEqual(['fill-form', 'fill-new-seed']);
+    expect(commands['fill-form']?.suggested_key?.default).toBe('Alt+Shift+F');
+    expect(commands['fill-new-seed']?.suggested_key?.default).toBe('Alt+Shift+G');
+    for (const command of Object.values(commands)) expect((command.description ?? '').length).toBeGreaterThan(0);
+  });
+
   it('declares popup, service worker and icons that exist in sources', () => {
     const action = manifest.action as { default_popup: string; default_icon: Record<string, string> };
     expect(existsSync(join(root, 'src', 'popup', action.default_popup))).toBe(true);

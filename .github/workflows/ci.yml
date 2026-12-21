@@ -43,14 +43,14 @@ jobs:
       - name: Upload unpacked extension
         uses: actions/upload-artifact@v4
         with:
-          name: fill-forge-dist
+          name: dummy-deck-dist
           path: dist/
           if-no-files-found: error
 
       - name: Upload release zip
         uses: actions/upload-artifact@v4
         with:
-          name: fill-forge-release-zip
+          name: dummy-deck-release-zip
           path: release/*.zip
           if-no-files-found: error
 
@@ -80,6 +80,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: fill-forge-e2e-failure
+          name: dummy-deck-e2e-failure
           path: test-results/
           if-no-files-found: ignore

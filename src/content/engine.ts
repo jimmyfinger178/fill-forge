@@ -41,6 +41,8 @@ export interface FillPageRequest {
   discovery?: DiscoveryOptions;
   /** Skip mounting the on-page badge (unit tests). */
   silent?: boolean;
+  /** Dry-run: discover, classify and plan without writing anything to the page. */
+  dryRun?: boolean;
 }
 
 class StrategyTimeout extends Error {}
@@ -144,10 +146,10 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
     // so a rule can fill an unclassified field but never bypasses a guard.
     const rules = matchRules(discovery.candidates, request.rules ?? []);
 
-    // 3. Show the visible test-data indicator before touching anything.
-    if (!request.silent) {
+    // 3. Show the visible test-data indicator before touching anything (never in a dry-run).
+    if (!request.silent && !request.dryRun) {
       try {
-        indicator = mountBadge(request.doc, 'ТЕСТОВЫЕ ДАННЫЕ · FillForge — заполнение…');
+        indicator = mountBadge(request.doc, 'ТЕСТОВЫЕ ДАННЫЕ · Dummy Deck — заполнение…');
         indicatorShown = true;
       } catch {
         indicatorShown = false;
@@ -189,6 +191,10 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
           }
           if (now() >= deadlineAt) {
             fields.push(fieldReport(candidate, dataType, unknown('deadline_exceeded'), 'rule'));
+            continue;
+          }
+          if (request.dryRun) {
+            fields.push(fieldReport(candidate, dataType, ok(), 'rule'));
             continue;
           }
           const isCheckbox = strategyDataType === 'consent' && candidate.descriptor.control === 'checkbox';
@@ -235,6 +241,10 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
           fields.push(fieldReport(candidate, dataType, unknown('deadline_exceeded')));
           continue;
         }
+        if (request.dryRun) {
+          fields.push(fieldReport(candidate, dataType, ok()));
+          continue;
+        }
         const ctx = {
           candidate,
           dataType,
@@ -271,7 +281,7 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
     if (indicator) {
       try {
         // Keep a neutral test-data badge on the page after filling (visible mode indication).
-        indicator.setBadge('ТЕСТОВЫЕ ДАННЫЕ · FillForge');
+        indicator.setBadge('ТЕСТОВЫЕ ДАННЫЕ · Dummy Deck');
       } catch {
         // ignore
       }
@@ -290,6 +300,7 @@ export async function fillPage(request: FillPageRequest): Promise<FillReport> {
     counts,
     fields,
     indicatorShown,
+    ...(request.dryRun ? { dryRun: true } : {}),
   };
   return report;
 }

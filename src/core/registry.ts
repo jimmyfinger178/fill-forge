@@ -1,5 +1,5 @@
 // Generic registry used for generators, profiles and fill strategies.
-// Extending FillForge = registering a new item; the core is never rewritten.
+// Extending Dummy Deck = registering a new item; the core is never rewritten.
 
 export interface Identifiable {
   id: string;

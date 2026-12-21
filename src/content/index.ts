@@ -5,6 +5,7 @@
 import { createCatalog, isValidSeed } from '../core/catalog';
 import { createStrategyRegistry } from './strategies/index';
 import { fillPage, DEFAULT_ENGINE_TIMEOUTS } from './engine';
+import { beginWriteLog, clearWrittenFields, endWriteLog, type WrittenField } from './dom/write';
 import { mountConfirmOverlay } from './overlay';
 import { startFieldPicker, type PickerController } from './picker';
 import { sanitizeFieldRule, type FieldRule } from '../core/rules/model';
@@ -25,15 +26,15 @@ import {
 } from '../platform/storage';
 import type { CoreCatalog } from '../core/catalog';
 
-export const CONTENT_VERSION = '0.3.0';
+export const CONTENT_VERSION = '0.4.0';
 
 interface ContentGlobal {
-  fillForgeContentReady?: boolean;
+  dummyDeckContentReady?: boolean;
 }
 const globalScope = globalThis as unknown as ContentGlobal;
 
-if (!globalScope.fillForgeContentReady) {
-  globalScope.fillForgeContentReady = true;
+if (!globalScope.dummyDeckContentReady) {
+  globalScope.dummyDeckContentReady = true;
   install();
 }
 
@@ -78,8 +79,11 @@ function storageErrorMessage(error: unknown): string {
 
 let filling = false;
 let picker: PickerController | null = null;
+/** Fields written by the last fill run on this exact page URL; null when nothing is clearable. */
+let lastWritten: { url: string; entries: WrittenField[] } | null = null;
 
 type FillRequest = Extract<ContentRequest, { type: 'ff:fill' }>;
+type PreviewRequest = Extract<ContentRequest, { type: 'ff:preview' }>;
 
 async function loadSettingsSafe(catalog: CoreCatalog): Promise<{ ok: true; settings: Settings } | { ok: false; response: ContentResponse }> {
   const area = storageArea();
@@ -246,19 +250,27 @@ function showConfirmOverlay(catalog: CoreCatalog, hostname: string, profileId: s
 
 async function runFill(catalog: CoreCatalog, hostname: string, profileId: string, seed: string, settings: Settings): Promise<ContentResponse> {
   filling = true;
+  beginWriteLog();
   try {
     const strategies = createStrategyRegistry();
-    const report: FillReport = await fillPage({
-      doc: document,
-      hostname,
-      catalog,
-      strategies,
-      profileId,
-      seed,
-      isDomainConfirmed: (host) => host === hostname,
-      rules: rulesForDomain(settings, hostname),
-      timeouts: DEFAULT_ENGINE_TIMEOUTS,
-    });
+    let report: FillReport;
+    try {
+      report = await fillPage({
+        doc: document,
+        hostname,
+        catalog,
+        strategies,
+        profileId,
+        seed,
+        isDomainConfirmed: (host) => host === hostname,
+        rules: rulesForDomain(settings, hostname),
+        timeouts: DEFAULT_ENGINE_TIMEOUTS,
+      });
+    } finally {
+      const written = endWriteLog();
+      // Only fields of this run are remembered; a new fill replaces the previous clear set.
+      lastWritten = written.length > 0 ? { url: window.location.href, entries: written } : null;
+    }
     sendNotification({ type: 'ff:report', report });
     return { ok: true, kind: 'fill', report };
   } catch (error) {
@@ -273,6 +285,87 @@ async function runFill(catalog: CoreCatalog, hostname: string, profileId: string
   }
 }
 
+/**
+ * Dry-run: discovers and classifies fields, applies rules in memory and returns the planned
+ * report. Never calls a strategy, never writes, never reads field values, no badge or notification.
+ */
+async function handlePreview(request: PreviewRequest): Promise<ContentResponse> {
+  const catalog = createCatalog();
+  const hostname = currentHostname();
+  if (filling) {
+    return { ok: true, kind: 'pending', message: 'Заполнение уже выполняется. Дождитесь отчёта.' };
+  }
+  const loaded = await loadSettingsSafe(catalog);
+  if (!loaded.ok) return loaded.response;
+  if (!catalog.profiles.has(request.profileId)) {
+    return { ok: false, kind: 'error', code: 'invalid_profile', message: USER_ERROR_TEXT.invalid_profile };
+  }
+  if (!isValidSeed(request.seed)) {
+    return { ok: false, kind: 'error', code: 'invalid_seed', message: USER_ERROR_TEXT.invalid_seed };
+  }
+  try {
+    const report = await fillPage({
+      doc: document,
+      hostname,
+      catalog,
+      strategies: createStrategyRegistry(),
+      profileId: request.profileId,
+      seed: request.seed,
+      isDomainConfirmed: () => true,
+      rules: rulesForDomain(loaded.settings, hostname),
+      timeouts: DEFAULT_ENGINE_TIMEOUTS,
+      dryRun: true,
+    });
+    return { ok: true, kind: 'fill', report };
+  } catch (error) {
+    return {
+      ok: false,
+      kind: 'error',
+      code: 'unknown',
+      message: error instanceof Error && error.message ? `Ошибка проверки: ${error.message}` : USER_ERROR_TEXT.unknown,
+    };
+  }
+}
+
+/** Clears only the fields written by the last fill; unavailable after navigation or a new fill. */
+function handleClear(): ContentResponse {
+  if (!lastWritten) {
+    return {
+      ok: true, kind: 'cleared', cleared: 0, total: 0,
+      message: 'Очистка недоступна: форма ещё не заполнялась на этой странице или страница перезагружалась.',
+    };
+  }
+  let currentUrl = '';
+  try {
+    currentUrl = window.location.href;
+  } catch {
+    currentUrl = '';
+  }
+  if (lastWritten.url !== currentUrl) {
+    lastWritten = null;
+    return {
+      ok: true, kind: 'cleared', cleared: 0, total: 0,
+      message: 'Очистка недоступна: после заполнения страница изменилась. Заполните форму заново.',
+    };
+  }
+  const entries = lastWritten.entries;
+  lastWritten = null;
+  try {
+    const result = clearWrittenFields(entries);
+    return {
+      ok: true, kind: 'cleared', cleared: result.cleared, total: result.total,
+      message: result.cleared > 0
+        ? `Очищено полей: ${result.cleared} из ${result.total}.`
+        : 'Поля последнего заполнения уже удалены со страницы — очищать нечего.',
+    };
+  } catch {
+    return {
+      ok: true, kind: 'cleared', cleared: 0, total: entries.length,
+      message: 'Не удалось очистить поля: страница заблокировала изменения.',
+    };
+  }
+}
+
 export function handleRequest(request: ContentRequest): ContentResponse | Promise<ContentResponse> {
   if (request.type === 'ff:ping') {
     return { ok: true, kind: 'pong', hostname: currentHostname(), version: CONTENT_VERSION };
@@ -284,6 +377,17 @@ export function handleRequest(request: ContentRequest): ContentResponse | Promis
       code: 'unknown' as const,
       message: error instanceof Error && error.message ? error.message : USER_ERROR_TEXT.unknown,
     }));
+  }
+  if (request.type === 'ff:preview') {
+    return handlePreview(request).catch((error: unknown) => ({
+      ok: false as const,
+      kind: 'error' as const,
+      code: 'unknown' as const,
+      message: error instanceof Error && error.message ? error.message : USER_ERROR_TEXT.unknown,
+    }));
+  }
+  if (request.type === 'ff:clear') {
+    return handleClear();
   }
   if (request.type === 'ff:fill') {
     return handleFill(request).catch((error: unknown) => ({

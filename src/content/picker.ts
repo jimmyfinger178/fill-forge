@@ -193,7 +193,7 @@ export function startFieldPicker(options: PickerOptions): PickerController {
     pointerEvents: 'auto', boxSizing: 'border-box', zIndex: '2147483647',
   });
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'FillForge: правило для поля');
+  panel.setAttribute('aria-label', 'Dummy Deck: правило для поля');
 
   const panelTitle = styled(doc, 'div', { fontWeight: '700', fontSize: '14px' }, 'Правило для поля');
   const fieldName = styled(doc, 'div', { fontWeight: '600', overflowWrap: 'anywhere' }, '');

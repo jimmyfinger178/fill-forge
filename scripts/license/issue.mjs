@@ -1,12 +1,12 @@
-// Issues a signed FillForge license key with the private key from .secrets/.
-// Key format: FF1-<base64url(payloadJSON)>.<base64url(signature)>
+// Issues a signed Dummy Deck license key with the private key from .secrets/.
+// Key format: DD1-<base64url(payloadJSON)>.<base64url(signature)>
 // Signature: ECDSA P-256 + SHA-256 (raw r||s, i.e. ieee-p1363) over the ASCII bytes
 // of the base64url payload segment, which is exactly what WebCrypto verifies.
 //
 // Usage:
 //   node scripts/license/issue.mjs --edition pro --name "Ivan Petrov" --seats 1 --days 365
 //   node scripts/license/issue.mjs --edition team --name "QA Team" --seats 5 --days 365
-//   node scripts/license/issue.mjs --edition demo --name "FillForge Demo" --seats 1 --exp 2030-12-31
+//   node scripts/license/issue.mjs --edition demo --name "Dummy Deck Demo" --seats 1 --exp 2030-12-31
 // Options: --id <id>, --iat <unix seconds>, --exp <YYYY-MM-DD>, --days <n>,
 //          --key <path to private PEM>, --json
 // The key itself is printed to stdout (one line); all human notes go to stderr.
@@ -36,7 +36,7 @@ export function parseExpiryDate(raw) {
   return Math.floor(start / 1000) + DAY_SECONDS - 1;
 }
 
-/** Signs a validated payload and returns the FF1 key. */
+/** Signs a validated payload and returns the DD1 key. */
 export function signLicense(payload, privateKeyPem) {
   const clean = sanitizeLicensePayload(payload);
   if (!clean) throw new Error('Payload failed validation');
@@ -46,7 +46,7 @@ export function signLicense(payload, privateKeyPem) {
   const payloadSegment = Buffer.from(json, 'utf8').toString('base64url');
   const signature = sign('sha256', Buffer.from(payloadSegment, 'ascii'), { key: privateKey, dsaEncoding: 'ieee-p1363' });
   if (signature.length !== 64) throw new Error(`Unexpected ECDSA signature length: ${signature.length}`);
-  return `FF1-${payloadSegment}.${signature.toString('base64url')}`;
+  return `DD1-${payloadSegment}.${signature.toString('base64url')}`;
 }
 
 function parseArgs(argv) {

@@ -41,7 +41,7 @@ function exportedText(rules: readonly FieldRule[], hostname = 'example.test', at
 }
 
 describe('rules exchange: serialization', () => {
-  it('serializes a named or default set into the fillforge.rules/v1 document and round-trips it', () => {
+  it('serializes a named or default set into the dummydeck.rules/v1 document and round-trips it', () => {
     const rules: FieldRule[] = [
       fixed('d:email', 'qa@example.test', { selector: '#email', label: 'Email' }),
       { fieldKey: 'd:phone', label: 'Телефон', mode: 'generator', generatorId: 'ru:phone', enabled: false },
@@ -66,6 +66,18 @@ describe('rules exchange: serialization', () => {
     if (defParsed.ok) {
       expect(defParsed.file.ruleSet.id).toBe('default');
       expect(defParsed.file.hostname).toBe('example.test');
+    }
+  });
+
+  it('accepts a legacy fillforge.rules/v1 document on import and rewrites the format marker', () => {
+    const text = exportedText([fixed('d:email', 'qa@example.test')]);
+    const legacy = JSON.parse(text) as Record<string, unknown>;
+    legacy['format'] = 'fillforge.rules/v1';
+    const parsed = parseRuleSetFile(JSON.stringify(legacy), { isKnownGenerator });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.file.format).toBe(RULES_FILE_FORMAT);
+      expect(parsed.file.ruleSet.rules).toHaveLength(1);
     }
   });
 
@@ -130,7 +142,7 @@ describe('rules exchange: strict validation', () => {
   });
 
   it('rejects a wrong format marker, a missing ruleSet, bad hostname and bad exportedAt', () => {
-    const wrongFormat = { ...base(), format: 'fillforge.rules/v2' };
+    const wrongFormat = { ...base(), format: 'dummydeck.rules/v2' };
     expect(parseRuleSetFile(JSON.stringify(wrongFormat), {})).toMatchObject({ ok: false });
     const noSet = base() as Partial<ReturnType<typeof base>>;
     delete noSet.ruleSet;

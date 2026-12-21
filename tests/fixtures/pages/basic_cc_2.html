@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FillForge offline fixture — credit card table with selects</title>
+    <title>Dummy Deck offline fixture — credit card table with selects</title>
     <style>
       body { font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; margin: 24px; background: #f4f6fb; color: #172033; }
       .card { max-width: 720px; background: #fff; border: 1px solid #d9dfea; border-radius: 12px; padding: 18px 20px; }
@@ -88,7 +88,7 @@
           form.addEventListener('submit', function (event) { event.preventDefault(); bump('submit'); });
           form.addEventListener('reset', function () { bump('reset'); });
         }
-        window.__fillForgeFixture = { get submitAttempts() { return attempts; } };
+        window.__dummyDeckFixture = { get submitAttempts() { return attempts; } };
       })();
     </script>
   </body>

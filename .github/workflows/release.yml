@@ -48,7 +48,7 @@ jobs:
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: fill-forge-release
+          name: dummy-deck-release
           path: |
             release/*.zip
             dist/
@@ -60,12 +60,12 @@ jobs:
         shell: bash
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          ZIP="release/fill-forge-${VERSION}.zip"
+          ZIP="release/dummy-deck-${VERSION}.zip"
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" "$ZIP" --clobber
           else
             gh release create "${GITHUB_REF_NAME}" "$ZIP" \
-              --title "FillForge ${GITHUB_REF_NAME}" \
+              --title "Dummy Deck ${GITHUB_REF_NAME}" \
               --generate-notes \
               --verify-tag
           fi

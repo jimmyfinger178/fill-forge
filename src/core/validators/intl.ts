@@ -1,5 +1,5 @@
 // International control-digit algorithms and format checks. Pure, unit-tested.
-// All values produced by FillForge are synthetic test data.
+// All values produced by Dummy Deck are synthetic test data.
 
 /** Luhn check digit for a digit string without the trailing check digit. */
 export function luhnCheckDigit(body: string): number {

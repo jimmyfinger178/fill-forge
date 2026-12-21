@@ -27,9 +27,9 @@ function keyWith(overrides: Record<string, unknown> = {}, nowS = NOW_S): string 
 }
 
 describe('license: key format and parsing', () => {
-  it('parses FF1-<payload>.<signature> and rejects malformed keys with human-readable reasons', () => {
+  it('parses DD1-<payload>.<signature> and rejects malformed keys with human-readable reasons', () => {
     const key = keyWith();
-    expect(key).toMatch(/^FF1-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    expect(key).toMatch(/^DD1-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
     const parsed = parseLicenseKey(key);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
@@ -38,22 +38,22 @@ describe('license: key format and parsing', () => {
     }
     expect(parseLicenseKey('')).toMatchObject({ ok: false });
     expect(parseLicenseKey('   ')).toMatchObject({ ok: false });
-    expect(parseLicenseKey('PRO-123')).toMatchObject({ ok: false, reason: expect.stringContaining('FF1-') });
-    expect(parseLicenseKey('FF1-onlyonepart')).toMatchObject({ ok: false });
-    expect(parseLicenseKey('FF1-.abc')).toMatchObject({ ok: false });
-    expect(parseLicenseKey('FF1-abc.')).toMatchObject({ ok: false });
-    expect(parseLicenseKey('FF1-ab cd.efgh')).toMatchObject({ ok: false });
-    expect(parseLicenseKey('FF1-!!!.abc')).toMatchObject({ ok: false });
-    expect(parseLicenseKey(`FF1-${'A'.repeat(5000)}.abc`)).toMatchObject({ ok: false, reason: expect.stringContaining('длинн') });
+    expect(parseLicenseKey('PRO-123')).toMatchObject({ ok: false, reason: expect.stringContaining('DD1-') });
+    expect(parseLicenseKey('DD1-onlyonepart')).toMatchObject({ ok: false });
+    expect(parseLicenseKey('DD1-.abc')).toMatchObject({ ok: false });
+    expect(parseLicenseKey('DD1-abc.')).toMatchObject({ ok: false });
+    expect(parseLicenseKey('DD1-ab cd.efgh')).toMatchObject({ ok: false });
+    expect(parseLicenseKey('DD1-!!!.abc')).toMatchObject({ ok: false });
+    expect(parseLicenseKey(`DD1-${'A'.repeat(5000)}.abc`)).toMatchObject({ ok: false, reason: expect.stringContaining('длинн') });
     // A valid base64url payload that is not JSON / not a license payload.
     const notJson = Buffer.from('not json', 'utf8').toString('base64url');
-    expect(parseLicenseKey(`FF1-${notJson}.${'A'.repeat(86)}`)).toMatchObject({ ok: false, reason: expect.stringContaining('JSON') });
+    expect(parseLicenseKey(`DD1-${notJson}.${'A'.repeat(86)}`)).toMatchObject({ ok: false, reason: expect.stringContaining('JSON') });
     const badPayload = Buffer.from(JSON.stringify({ v: 2, id: 'x' }), 'utf8').toString('base64url');
-    expect(parseLicenseKey(`FF1-${badPayload}.${'A'.repeat(86)}`)).toMatchObject({ ok: false, reason: expect.stringContaining('формату') });
+    expect(parseLicenseKey(`DD1-${badPayload}.${'A'.repeat(86)}`)).toMatchObject({ ok: false, reason: expect.stringContaining('формату') });
     // Signature must be exactly 64 bytes (r||s for P-256).
     const payloadSeg = key.slice(4).split('.')[0] ?? '';
     const shortSig = Buffer.alloc(63, 1).toString('base64url');
-    expect(parseLicenseKey(`FF1-${payloadSeg}.${shortSig}`)).toMatchObject({ ok: false, reason: expect.stringContaining('Подпись') });
+    expect(parseLicenseKey(`DD1-${payloadSeg}.${shortSig}`)).toMatchObject({ ok: false, reason: expect.stringContaining('Подпись') });
   });
 
   it('rejects tampered payloads and payload/signature mismatches', async () => {
@@ -61,7 +61,7 @@ describe('license: key format and parsing', () => {
     const [payloadSeg, sigSeg] = key.slice(4).split('.');
     const tamperedPayload = Buffer.from(JSON.stringify({ ...fixturePayload({ iat: NOW_S - 100, exp: NOW_S + 86_400 }), name: 'Attacker' }), 'utf8').toString('base64url');
     expect(tamperedPayload).not.toBe(payloadSeg);
-    const tampered = `FF1-${tamperedPayload}.${sigSeg}`;
+    const tampered = `DD1-${tamperedPayload}.${sigSeg}`;
     const result = await verifyLicenseKey(tampered, NOW_MS, TEST_PUBLIC_KEY_SPKI_BASE64);
     expect(result).toMatchObject({ status: 'invalid' });
     if (result.status === 'invalid') expect(result.reason).toContain('Подпись');
@@ -97,7 +97,7 @@ describe('license: ECDSA P-256 verification via WebCrypto', () => {
 
   it('flags a key with a forged-but-well-formed signature as invalid, never throwing', async () => {
     const payloadSeg = keyWith().slice(4).split('.')[0] ?? '';
-    const forged = `FF1-${payloadSeg}.${Buffer.alloc(64, 7).toString('base64url')}`;
+    const forged = `DD1-${payloadSeg}.${Buffer.alloc(64, 7).toString('base64url')}`;
     expect(await verifyLicenseKey(forged, NOW_MS, TEST_PUBLIC_KEY_SPKI_BASE64)).toMatchObject({ status: 'invalid' });
   });
 
@@ -135,7 +135,7 @@ describe('license: ECDSA P-256 verification via WebCrypto', () => {
     const prod = await verifyStoredLicense(stored, NOW_MS);
     expect(prod.status).toBe('invalid');
     // A forged stored license whose payload says "expires in 2099" is still rejected.
-    const forgedKey = `FF1-${key.slice(4).split('.')[0]}.${Buffer.alloc(64, 1).toString('base64url')}`;
+    const forgedKey = `DD1-${key.slice(4).split('.')[0]}.${Buffer.alloc(64, 1).toString('base64url')}`;
     const forged = await verifyStoredLicense({ ...stored, key: forgedKey }, NOW_MS);
     expect(forged.status).toBe('invalid');
     expect(await verifyStoredLicense(null, NOW_MS)).toMatchObject({ status: 'invalid' });
@@ -149,7 +149,7 @@ describe('license: ECDSA P-256 verification via WebCrypto', () => {
     const segment = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
     const sig = sign('sha256', Buffer.from(segment, 'ascii'), { key: createPrivateKey(TEST_PRIVATE_KEY_PEM), dsaEncoding: 'ieee-p1363' });
     expect(sig.length).toBe(64);
-    const key = `FF1-${segment}.${sig.toString('base64url')}`;
+    const key = `DD1-${segment}.${sig.toString('base64url')}`;
     expect(await verifyLicenseKey(key, NOW_MS, TEST_PUBLIC_KEY_SPKI_BASE64)).toMatchObject({ status: 'valid' });
   });
 });
@@ -185,7 +185,7 @@ describe('license: trial and access state', () => {
     expect(accessFromEvaluation(expired, activeTrial)).toMatchObject({ pro: true, source: 'trial', edition: null, daysLeft: activeTrial.daysLeft });
     expect(accessFromEvaluation(expired, expiredTrial)).toMatchObject({ pro: false, source: null, edition: null, daysLeft: 0 });
 
-    const invalid = await verifyLicenseKey('FF1-garbage.garbage', NOW_MS, TEST_PUBLIC_KEY_SPKI_BASE64);
+    const invalid = await verifyLicenseKey('DD1-garbage.garbage', NOW_MS, TEST_PUBLIC_KEY_SPKI_BASE64);
     expect(accessFromEvaluation(invalid, activeTrial)).toMatchObject({ pro: true, source: 'trial' });
     expect(accessFromEvaluation(invalid, expiredTrial)).toMatchObject({ pro: false, source: null });
   });

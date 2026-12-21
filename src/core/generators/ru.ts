@@ -455,6 +455,38 @@ export const RU_GENERATORS: readonly ValueGenerator[] = [
     },
   },
   {
+    id: 'common:time',
+    title: 'Время (ЧЧ:ММ)',
+    generate: (ctx) => {
+      const hours = ctx.rng.int(0, 23);
+      const minutes = ctx.rng.int(0, 59);
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    },
+  },
+  {
+    id: 'common:month',
+    title: 'Месяц (ГГГГ-ММ)',
+    generate: (ctx) => {
+      const date = addMonths(ctx.now + 86_400_000, ctx.rng.int(0, 23));
+      return `${String(date.year).padStart(4, '0')}-${String(date.month).padStart(2, '0')}`;
+    },
+  },
+  {
+    id: 'common:range',
+    title: 'Ползунок',
+    generate: (ctx) => {
+      const min = ctx.field.min !== null && Number.isFinite(ctx.field.min) ? Math.ceil(ctx.field.min) : 0;
+      const max = ctx.field.max !== null && Number.isFinite(ctx.field.max) ? Math.floor(ctx.field.max) : 100;
+      if (max <= min) return String(min);
+      return String(ctx.rng.int(min, max));
+    },
+  },
+  {
+    id: 'common:color',
+    title: 'Цвет (#RRGGBB)',
+    generate: (ctx) => `#${ctx.rng.int(0, 0xffffff).toString(16).padStart(6, '0')}`,
+  },
+  {
     id: 'common:text',
     title: 'Текст',
     generate: (ctx) => {

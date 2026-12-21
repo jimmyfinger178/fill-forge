@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FillForge offline fixture — all fields form (RoboForm-style layout)</title>
+    <title>Dummy Deck offline fixture — all fields form (RoboForm-style layout)</title>
     <style>
       body { font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; margin: 0; background: #f4f6fb; color: #172033; }
       header { background: #fff; border-bottom: 1px solid #d9dfea; padding: 14px 20px; }
@@ -134,7 +134,7 @@
             <span class="note" id="fixture-counter" data-count="0">Submit attempts: 0</span>
           </div>
         </form>
-        <p class="note">Offline fixture with own markup. The form has no real submit handler; the counter must stay at zero when FillForge fills it.</p>
+        <p class="note">Offline fixture with own markup. The form has no real submit handler; the counter must stay at zero when Dummy Deck fills it.</p>
       </div>
     </main>
     <script>
@@ -163,7 +163,7 @@
           form.addEventListener('submit', function (event) { event.preventDefault(); bump('submit'); });
           form.addEventListener('reset', function () { bump('reset'); });
         }
-        window.__fillForgeFixture = { get submitAttempts() { return attempts; } };
+        window.__dummyDeckFixture = { get submitAttempts() { return attempts; } };
       })();
     </script>
   </body>

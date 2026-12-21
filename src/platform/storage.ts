@@ -14,9 +14,13 @@ import {
 import { DEFAULT_RULE_SET_NAME, mergeRuleLists, type RuleSetFile } from '../core/rules/serialize';
 import { sanitizeStoredLicense, type StoredLicense } from '../shared/license';
 
-export const SETTINGS_KEY = 'fillforge:settings';
-export const LAST_REPORT_KEY = 'fillforge:lastReport';
-export const SESSION_REPORT_KEY = 'fillforge:sessionReport';
+export const SETTINGS_KEY = 'dummydeck:settings';
+export const LAST_REPORT_KEY = 'dummydeck:lastReport';
+export const SESSION_REPORT_KEY = 'dummydeck:sessionReport';
+/** Keys used by FillForge <= 0.3.0, migrated once to the dummydeck:* keys. */
+export const LEGACY_SETTINGS_KEY = 'fillforge:settings';
+export const LEGACY_LAST_REPORT_KEY = 'fillforge:lastReport';
+export const LEGACY_SESSION_REPORT_KEY = 'fillforge:sessionReport';
 export const SCHEMA_VERSION = 3;
 
 export interface Settings {
@@ -175,18 +179,26 @@ export async function loadSettings(
 ): Promise<Settings> {
   let raw: Record<string, unknown>;
   try {
-    raw = await area.get(SETTINGS_KEY);
+    raw = await area.get([SETTINGS_KEY, LEGACY_SETTINGS_KEY]);
   } catch (error) {
     throw new StorageError('read', error);
   }
-  const stored = raw[SETTINGS_KEY];
+  const fromLegacy = raw[SETTINGS_KEY] === undefined && raw[LEGACY_SETTINGS_KEY] !== undefined;
+  const stored = fromLegacy ? raw[LEGACY_SETTINGS_KEY] : raw[SETTINGS_KEY];
   const settings = sanitizeSettings(stored, isKnownProfile, options);
   // If the stored value was absent, migrated from an older schema or invalid, persist the clean version.
-  if (!isCanonicalStored(stored, settings)) {
+  if (fromLegacy || !isCanonicalStored(stored, settings)) {
     try {
       await area.set({ [SETTINGS_KEY]: settings });
     } catch (error) {
       throw new StorageError('write', error);
+    }
+    if (fromLegacy) {
+      try {
+        await area.remove(LEGACY_SETTINGS_KEY);
+      } catch {
+        // The migrated copy is already saved; a stale legacy key is harmless.
+      }
     }
   }
   return settings;
@@ -298,7 +310,7 @@ export function setActiveRuleSet(settings: Settings, hostname: string, id: strin
   return { ...settings, activeSetId: nextActive };
 }
 
-// ---- Rule set import (fillforge.rules/v1) ----
+// ---- Rule set import (dummydeck.rules/v1) ----
 
 export interface RuleSetImportPlan {
   /** True when a set with the same identity/name already exists and the user must pick replace/merge. */
@@ -391,9 +403,20 @@ export async function saveLastReport(area: KeyValueArea, report: FillReport): Pr
 export async function loadLastReport(area: KeyValueArea): Promise<FillReport | null> {
   let raw: Record<string, unknown>;
   try {
-    raw = await area.get(LAST_REPORT_KEY);
+    raw = await area.get([LAST_REPORT_KEY, LEGACY_LAST_REPORT_KEY]);
   } catch (error) {
     throw new StorageError('read', error);
   }
-  return isFillReportLike(raw[LAST_REPORT_KEY]) ? (raw[LAST_REPORT_KEY] as FillReport) : null;
+  const fresh = raw[LAST_REPORT_KEY];
+  if (fresh !== undefined) return isFillReportLike(fresh) ? (fresh as FillReport) : null;
+  const legacy = raw[LEGACY_LAST_REPORT_KEY];
+  if (!isFillReportLike(legacy)) return null;
+  // One-time migration of the report left by FillForge <= 0.3.0.
+  try {
+    await area.set({ [LAST_REPORT_KEY]: legacy });
+    await area.remove(LEGACY_LAST_REPORT_KEY);
+  } catch {
+    // The report is still returned; migration is retried on the next open.
+  }
+  return legacy;
 }

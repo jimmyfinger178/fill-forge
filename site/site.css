@@ -1,4 +1,4 @@
-/* FillForge landing page. No external fonts, images or requests: system fonts only. */
+/* Dummy Deck landing page. No external fonts, images or requests: system fonts only. */
 /* Prose (privacy page) */
 .prose {
   max-width: 920px;
@@ -161,7 +161,8 @@ code {
   background: linear-gradient(135deg, #4338ca, #0ea5e9);
   color: #ffffff;
   font-weight: 800;
-  font-size: 17px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
   line-height: 1;
 }
 

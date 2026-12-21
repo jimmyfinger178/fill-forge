@@ -44,11 +44,11 @@ async function readDemoState(page: import('@playwright/test').Page) {
       eventDateIso: get('event_date_iso')?.value ?? '',
       paymentSubmitAttempts: Number(document.getElementById('payment-submit-counter')?.dataset.count ?? '-1'),
       enSubmitAttempts: Number(document.getElementById('en-submit-counter')?.dataset.count ?? '-1'),
-      submitAttempts: (window as unknown as { __fillForgeDemo?: { submitAttempts: number } }).__fillForgeDemo?.submitAttempts ?? -1,
-      captchaClicks: (window as unknown as { __fillForgeDemo?: { captchaClicks: number } }).__fillForgeDemo?.captchaClicks ?? -1,
+      submitAttempts: (window as unknown as { __dummyDeckDemo?: { submitAttempts: number } }).__dummyDeckDemo?.submitAttempts ?? -1,
+      captchaClicks: (window as unknown as { __dummyDeckDemo?: { captchaClicks: number } }).__dummyDeckDemo?.captchaClicks ?? -1,
       captchaCheckbox: (document.getElementById('captcha-checkbox') as HTMLInputElement | null)?.checked ?? false,
       scriptCount: document.querySelectorAll('script').length,
-      badgeText: (document.querySelector('[data-fillforge-ui]')?.shadowRoot?.textContent ?? '').trim(),
+      badgeText: (document.querySelector('[data-dummydeck-ui]')?.shadowRoot?.textContent ?? '').trim(),
     };
   });
 }
@@ -130,10 +130,10 @@ async function resetFixture(page: Page, formId: string): Promise<void> {
 
 /** Reads the submit/reset counter stored by an offline fixture page. */
 async function fixtureAttempts(page: Page): Promise<number> {
-  return page.evaluate(() => (window as unknown as { __fillForgeFixture?: { submitAttempts: number } }).__fillForgeFixture?.submitAttempts ?? -1);
+  return page.evaluate(() => (window as unknown as { __dummyDeckFixture?: { submitAttempts: number } }).__dummyDeckFixture?.submitAttempts ?? -1);
 }
 
-test.describe('FillForge in a real Chromium with the unpacked extension', () => {
+test.describe('Dummy Deck in a real Chromium with the unpacked extension', () => {
   let session: ExtensionSession;
 
   test.beforeAll(async () => {
@@ -147,6 +147,9 @@ test.describe('FillForge in a real Chromium with the unpacked extension', () => 
   test('popup flow: domain confirmation, ru-valid fill, honest report, no submit, badge visible', async () => {
     // Left open while the popup is working: the popup must not be the active tab in the window.
     const demo = await openDemo(session);
+    // Untouched demo page for the "before" screenshots (docs and store listing).
+    await demo.waitForTimeout(300);
+    await demo.screenshot({ path: `${SCREENSHOTS}/demo-before.png` });
     const popup = await openPopupForDemo(session);
 
     // First run on this domain: the confirmation card is shown before anything is injected.
@@ -184,7 +187,7 @@ test.describe('FillForge in a real Chromium with the unpacked extension', () => 
     expect(state.captchaAnswer).toBe('');
     expect(state.fileValue).toBe('');
     expect(state.badgeText).toContain('ТЕСТОВЫЕ ДАННЫЕ');
-    expect(state.badgeText).toContain('FillForge');
+    expect(state.badgeText).toContain('Dummy Deck');
 
     // The report lists honest reasons for unsupported/guarded fields.
     const fieldTexts = await popup.locator('[data-testid="report-field"]').allInnerTexts();
@@ -199,7 +202,7 @@ test.describe('FillForge in a real Chromium with the unpacked extension', () => 
     expect(joined).not.toContain('Виджет не открылся');
 
     // Domain confirmation was persisted for this hostname only.
-    const settings = await readStorage<{ confirmedDomains: Record<string, number> }>(session, 'fillforge:settings');
+    const settings = await readStorage<{ confirmedDomains: Record<string, number> }>(session, 'dummydeck:settings');
     expect(Object.keys(settings?.confirmedDomains ?? {})).toEqual(['127.0.0.1']);
 
     await popup.screenshot({ path: `${SCREENSHOTS}/popup-report.png`, fullPage: true });
@@ -430,7 +433,7 @@ test.describe('FillForge in a real Chromium with the unpacked extension', () => 
 
     // No generated value leaks into the report or the persisted storage.
     const reportText = (await popup.locator('[data-testid="report"]').innerText()).toLowerCase();
-    const lastReport = await readStorage<FillReport>(session, 'fillforge:lastReport');
+    const lastReport = await readStorage<FillReport>(session, 'dummydeck:lastReport');
     const persisted = JSON.stringify(lastReport).toLowerCase();
     for (const secret of [v.card_number, v.card_cvc, v.iban, v.driver_license, v.passport, v.vin, v.insurance_policy]) {
       if (!secret) continue;
@@ -834,14 +837,14 @@ test.describe('FillForge in a real Chromium with the unpacked extension', () => 
   test('context-menu flow on an unconfirmed domain shows the on-page overlay and fills only after the click', async () => {
     // Start from an unconfirmed state for 127.0.0.1.
     await session.serviceWorker.evaluate(async () => {
-      const raw = await chrome.storage.local.get('fillforge:settings');
-      const settings = raw['fillforge:settings'] as { confirmedDomains: Record<string, number> } | undefined;
+      const raw = await chrome.storage.local.get('dummydeck:settings');
+      const settings = raw['dummydeck:settings'] as { confirmedDomains: Record<string, number> } | undefined;
       if (settings) {
         settings.confirmedDomains = {};
-        await chrome.storage.local.set({ 'fillforge:settings': settings });
+        await chrome.storage.local.set({ 'dummydeck:settings': settings });
       }
-      await chrome.storage.local.remove('fillforge:lastReport');
-      await chrome.storage.session.remove('fillforge:sessionReport');
+      await chrome.storage.local.remove('dummydeck:lastReport');
+      await chrome.storage.session.remove('dummydeck:sessionReport');
     });
     const demo = await openDemo(session);
     const tabId = await tabIdForUrl(session, DEMO_URL);
@@ -850,9 +853,9 @@ test.describe('FillForge in a real Chromium with the unpacked extension', () => 
     const response = (await fillTabViaWorker(session, tabId as number, { profileId: 'menu', seed: 'menu', origin: 'menu' })) as { ok: boolean; kind?: string };
     expect(response).toMatchObject({ ok: true, kind: 'pending' });
 
-    const overlay = demo.locator('[data-fillforge-ui]');
+    const overlay = demo.locator('[data-dummydeck-ui]');
     await expect(overlay).toHaveCount(1);
-    const overlayText = await demo.evaluate(() => document.querySelector('[data-fillforge-ui]')?.shadowRoot?.textContent ?? '');
+    const overlayText = await demo.evaluate(() => document.querySelector('[data-dummydeck-ui]')?.shadowRoot?.textContent ?? '');
     expect(overlayText).toContain('ТЕСТОВЫЕ ДАННЫЕ');
     expect(overlayText).toContain('127.0.0.1');
     expect((await readDemoState(demo)).email).toBe('');
@@ -868,22 +871,87 @@ test.describe('FillForge in a real Chromium with the unpacked extension', () => 
     expect(state.badgeText).toContain('ТЕСТОВЫЕ ДАННЫЕ');
 
     // The domain is now confirmed and the service worker received the report for its badge/session storage.
-    const settings = await readStorage<{ confirmedDomains: Record<string, number> }>(session, 'fillforge:settings');
+    const settings = await readStorage<{ confirmedDomains: Record<string, number> }>(session, 'dummydeck:settings');
     expect(Object.keys(settings?.confirmedDomains ?? {})).toEqual(['127.0.0.1']);
     await expect
       .poll(async () =>
         session.serviceWorker.evaluate(async () => {
-          const raw = await chrome.storage.session.get('fillforge:sessionReport');
-          return Boolean(raw['fillforge:sessionReport']);
+          const raw = await chrome.storage.session.get('dummydeck:sessionReport');
+          return Boolean(raw['dummydeck:sessionReport']);
         }),
       )
       .toBe(true);
     const sessionReport = await session.serviceWorker.evaluate(async () => {
-      const raw = await chrome.storage.session.get('fillforge:sessionReport');
-      return raw['fillforge:sessionReport'] as FillReport;
+      const raw = await chrome.storage.session.get('dummydeck:sessionReport');
+      return raw['dummydeck:sessionReport'] as FillReport;
     });
     expect(sessionReport.counts.filled).toBeGreaterThan(10);
     expect(JSON.stringify(sessionReport)).not.toContain(state.email);
+    await demo.close();
+  });
+
+  test('dry-run preview, time/month/range/color inputs and "clear filled" work end to end', async () => {
+    const demo = await openDemo(session);
+    await demo.evaluate(() => {
+      const form = document.createElement('form');
+      form.id = 'extra-fields';
+      form.innerHTML = [
+        '<label>Время визита <input name="visit_time" type="time" /></label>',
+        '<label>Месяц начала <input name="start_month" type="month" /></label>',
+        '<label>Громкость <input name="volume" type="range" min="10" max="20" /></label>',
+        '<label>Цвет <input name="favorite_color" type="color" /></label>',
+      ].join('');
+      document.body.appendChild(form);
+    });
+    await session.serviceWorker.evaluate(async () => {
+      const raw = await chrome.storage.local.get('dummydeck:settings');
+      const settings = raw['dummydeck:settings'] as { confirmedDomains: Record<string, number> } | undefined;
+      if (settings) {
+        settings.confirmedDomains = { '127.0.0.1': 1 };
+        await chrome.storage.local.set({ 'dummydeck:settings': settings });
+      }
+      await chrome.storage.local.remove('dummydeck:lastReport');
+    });
+    const extraValues = () => demo.evaluate(() => {
+      const read = (name: string) => (document.querySelector(`[name="${name}"]`) as HTMLInputElement).value;
+      return { time: read('visit_time'), month: read('start_month'), range: read('volume'), color: read('favorite_color'), email: read('email') };
+    });
+    const popup = await openPopupForDemo(session);
+    await expect(popup.locator('[data-testid="form"]')).toBeVisible();
+
+    // Dry-run: planned report, nothing written to the page or saved as the last report.
+    await popup.locator('[data-testid="preview"]').click();
+    await expect(popup.locator('[data-testid="dry-run-notice"]')).toBeVisible({ timeout: 20_000 });
+    await expect(popup.locator('[data-testid="report-summary"]')).toContainText('Будет заполнено');
+    const before = await extraValues();
+    expect(before).toEqual({ time: '', month: '', range: '15', color: '#000000', email: '' });
+    await expect.poll(async () => session.serviceWorker.evaluate(async () => {
+      const raw = await chrome.storage.local.get('dummydeck:lastReport');
+      return Boolean(raw['dummydeck:lastReport']);
+    })).toBe(false);
+
+    // Real fill writes valid native values, including the four new input types.
+    const fill = popup.locator('[data-testid="fill"]');
+    await fill.click();
+    await expect(fill).toBeDisabled({ timeout: 5000 });
+    await expect(fill).toBeEnabled({ timeout: 20_000 });
+    await expect(popup.locator('[data-testid="report"]')).toContainText('Заполнено:', { timeout: 20_000 });
+    const filled = await extraValues();
+    expect(filled.time).toMatch(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+    expect(filled.month).toMatch(/^\d{4}-(?:0[1-9]|1[0-2])$/);
+    expect(Number(filled.range)).toBeGreaterThanOrEqual(10);
+    expect(Number(filled.range)).toBeLessThanOrEqual(20);
+    expect(filled.color).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(filled.email).not.toBe('');
+
+    // "Очистить заполненное" clears only what the last fill wrote and leaves the page intact.
+    await popup.locator('[data-testid="clear-filled"]').click();
+    await expect(popup.locator('[data-testid="report"]')).toContainText('Очищено полей', { timeout: 10_000 });
+    const cleared = await extraValues();
+    expect(cleared).toEqual({ time: '', month: '', range: '10', color: '#000000', email: '' });
+    const state = await readDemoState(demo);
+    expect(state.submitAttempts).toBe(0);
+    await popup.close();
     await demo.close();
   });
 

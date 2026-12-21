@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "FillForge",
-  "short_name": "FillForge",
-  "version": "0.3.0",
+  "name": "Dummy Deck",
+  "short_name": "Dummy Deck",
+  "version": "0.4.0",
   "description": "Заполняет веб-формы реалистичными тестовыми данными по клику. Всё локально: данные не покидают ваш компьютер.",
   "homepage_url": "https://jimmyfinger178.github.io/fill-forge/",
   "minimum_chrome_version": "110",
@@ -13,7 +13,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "FillForge — заполнить форму тестовыми данными",
+    "default_title": "Dummy Deck — заполнить форму тестовыми данными",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -27,6 +27,16 @@
     "type": "module"
   },
   "permissions": ["activeTab", "storage", "scripting", "contextMenus"],
+  "commands": {
+    "fill-form": {
+      "suggested_key": { "default": "Alt+Shift+F" },
+      "description": "Заполнить форму тестовыми данными (Dummy Deck)"
+    },
+    "fill-new-seed": {
+      "suggested_key": { "default": "Alt+Shift+G" },
+      "description": "Новый seed и заполнить форму (Dummy Deck)"
+    }
+  },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   }

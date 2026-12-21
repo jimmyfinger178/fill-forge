@@ -23,9 +23,9 @@ export interface DiscoveryResult {
 
 const MAX_LABEL_LENGTH = 80;
 const NON_FIELD_INPUT_TYPES = new Set(['submit', 'image', 'reset', 'button']);
-// 'month' and 'datetime-local' are not supported either: the generator produces a full
-// date (YYYY-MM-DD) which the browser would reject for those input types.
-const UNSUPPORTED_INPUT_TYPES = new Set(['file', 'range', 'color', 'time', 'week', 'month', 'datetime-local']);
+// 'week' and 'datetime-local' are not supported: the generators produce a full date
+// (YYYY-MM-DD) or a time (HH:MM) which the browser would reject for those composite types.
+const UNSUPPORTED_INPUT_TYPES = new Set(['file', 'week', 'datetime-local']);
 
 function cleanText(raw: string | null | undefined): string {
   if (!raw) return '';
@@ -353,9 +353,9 @@ function walkRoot(root: ParentNode, frame: 'top' | 'iframe', scope: string, dept
 
     const tag = el.tagName.toLowerCase();
 
-    // FillForge's own overlays (badge, confirmation, picker) live in an open shadow root:
+    // Dummy Deck's own overlays (badge, confirmation, picker) live in an open shadow root:
     // their panel controls are UI, never form fields of the page.
-    if (el.hasAttribute('data-fillforge-ui')) continue;
+    if (el.hasAttribute('data-dummydeck-ui')) continue;
 
     // --- iframes ---
     if (tag === 'iframe' || tag === 'frame') {

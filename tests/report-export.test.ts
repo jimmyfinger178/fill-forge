@@ -59,7 +59,7 @@ describe('report export: sanitization and JSON', () => {
     expect(clean.fields[1]).toEqual({ fieldKey: '1:x', label: 'X', dataType: 'weird', status: 'unknown', reason: 'unknown_error', frame: 'top' });
   });
 
-  it('serializes a fillforge.report/v1 JSON envelope with a fixed export timestamp', () => {
+  it('serializes a dummydeck.report/v1 JSON envelope with a fixed export timestamp', () => {
     const text = reportToJson(sample(), 1_800_000_000_000);
     const parsed = JSON.parse(text) as { format: string; exportedAt: string; report: FillReport };
     expect(parsed.format).toBe(REPORT_EXPORT_FORMAT);
@@ -103,9 +103,9 @@ describe('report export: CSV', () => {
 
 describe('report export: filenames and local download', () => {
   it('builds a safe filename from the hostname and UTC timestamp', () => {
-    expect(reportFilename(sample(), 'json', 1_700_000_000_000)).toBe('fillforge-report-example.test-20231114-221320.json');
-    expect(reportFilename(sample({ hostname: '../../etc/passwd' }), 'csv', 1_700_000_000_000)).toBe('fillforge-report-etcpasswd-20231114-221320.csv');
-    expect(reportFilename(sample({ hostname: '' }), 'csv', 0)).toBe('fillforge-report-site-19700101-000000.csv');
+    expect(reportFilename(sample(), 'json', 1_700_000_000_000)).toBe('dummydeck-report-example.test-20231114-221320.json');
+    expect(reportFilename(sample({ hostname: '../../etc/passwd' }), 'csv', 1_700_000_000_000)).toBe('dummydeck-report-etcpasswd-20231114-221320.csv');
+    expect(reportFilename(sample({ hostname: '' }), 'csv', 0)).toBe('dummydeck-report-site-19700101-000000.csv');
   });
 
   it('downloads through a Blob URL and a temporary anchor, then revokes the URL', () => {
@@ -129,12 +129,12 @@ describe('report export: filenames and local download', () => {
     }) as typeof document.createElement);
 
     const result = downloadReport(sample(), 'csv', { createObjectURL, revokeObjectURL, now: () => 1_700_000_000_000 });
-    expect(result).toEqual({ ok: true, filename: 'fillforge-report-example.test-20231114-221320.csv' });
+    expect(result).toEqual({ ok: true, filename: 'dummydeck-report-example.test-20231114-221320.csv' });
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:local/1');
     expect(created).toHaveLength(1);
     expect(created[0]?.type).toBe('text/csv;charset=utf-8');
-    expect(clicked).toEqual({ download: 'fillforge-report-example.test-20231114-221320.csv', href: 'blob:local/1', rel: 'noopener', connected: true });
+    expect(clicked).toEqual({ download: 'dummydeck-report-example.test-20231114-221320.csv', href: 'blob:local/1', rel: 'noopener', connected: true });
     // The temporary anchor is removed after the click.
     expect(document.querySelectorAll('a')).toHaveLength(0);
   });

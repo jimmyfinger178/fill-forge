@@ -46,12 +46,37 @@ export interface WriteResult {
   canceled: boolean;
 }
 
+/** One field modified by the last fill, recorded for the safe "clear filled" action. */
+export interface WrittenField {
+  el: Element;
+  kind: 'value' | 'contenteditable' | 'select' | 'checkbox' | 'checked';
+}
+
+let activeLog: WrittenField[] | null = null;
+
+function logWrite(el: Element, kind: WrittenField['kind']): void {
+  if (activeLog !== null) activeLog.push({ el, kind });
+}
+
+/** Starts recording DOM writes of a fill run. */
+export function beginWriteLog(): void {
+  activeLog = [];
+}
+
+/** Stops recording and returns the fields written during the run. */
+export function endWriteLog(): WrittenField[] {
+  const entries = activeLog ?? [];
+  activeLog = null;
+  return entries;
+}
+
 /** Writes a generated value into an input/textarea through the native setter and fires input + change. */
 export function writeInputValue(el: Element, value: string): WriteResult {
   const setter = findNativeSetter(el, 'value');
   if (!setter) throw new Error('Не найден способ записи значения для этого поля');
   focusElement(el);
   setter.call(el, value);
+  logWrite(el, 'value');
   return { canceled: dispatchFieldEvents(el, ['input', 'change']) };
 }
 
@@ -59,6 +84,7 @@ export function writeInputValue(el: Element, value: string): WriteResult {
 export function writeContentEditableValue(el: Element, value: string): WriteResult {
   focusElement(el);
   el.textContent = value;
+  logWrite(el, 'contenteditable');
   return { canceled: dispatchFieldEvents(el, ['input', 'change']) };
 }
 
@@ -66,6 +92,7 @@ export function writeContentEditableValue(el: Element, value: string): WriteResu
 export function selectOptionIndex(select: Element, index: number): WriteResult {
   focusElement(select);
   (select as HTMLSelectElement).selectedIndex = index;
+  logWrite(select, 'select');
   return { canceled: dispatchFieldEvents(select, ['input', 'change']) };
 }
 
@@ -85,6 +112,7 @@ export function checkCheckbox(el: Element): { canceled: boolean; checked: boolea
   if (typeof click !== 'function') return { canceled: true, checked: false };
   click.call(el);
   const checked = isChecked(el);
+  if (checked) logWrite(el, 'checkbox');
   return { canceled: !checked, checked };
 }
 
@@ -97,5 +125,38 @@ export function setCheckedNative(el: Element, checked: boolean): WriteResult {
   if (!setter) throw new Error('Не найден способ записи состояния для этого элемента');
   focusElement(el);
   setter.call(el, checked);
+  if (checked) logWrite(el, 'checked');
   return { canceled: dispatchFieldEvents(el, ['input', 'change']) };
+}
+
+/**
+ * Clears only the fields written by the last fill. Never reads current field values:
+ * text-like inputs get an empty string (range resets to its minimum), contenteditable
+ * loses its text, selects return to the first option, checkboxes/radios are unchecked.
+ */
+export function clearWrittenFields(entries: readonly WrittenField[]): { cleared: number; total: number } {
+  let cleared = 0;
+  for (const entry of entries) {
+    const el = entry.el;
+    if (!el.isConnected) continue;
+    try {
+      if (entry.kind === 'value') {
+        const type = (el.getAttribute('type') ?? 'text').toLowerCase();
+        const reset = type === 'range'
+          ? (el.getAttribute('min') ?? '0')
+          : type === 'color' ? '#000000' : '';
+        writeInputValue(el, reset);
+      } else if (entry.kind === 'contenteditable') {
+        writeContentEditableValue(el, '');
+      } else if (entry.kind === 'select') {
+        if ((el as HTMLSelectElement).options && (el as HTMLSelectElement).options.length > 0) selectOptionIndex(el, 0);
+      } else {
+        setCheckedNative(el, false);
+      }
+      cleared += 1;
+    } catch {
+      // A field removed or locked by the page since the fill is skipped; the rest are still cleared.
+    }
+  }
+  return { cleared, total: entries.length };
 }

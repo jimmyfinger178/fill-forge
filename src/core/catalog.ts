@@ -23,7 +23,7 @@ export interface Profile {
 export const VALID_TYPES: readonly DataType[] = [
   'firstName', 'lastName', 'middleName', 'fullName', 'email', 'password', 'phone', 'birthDate',
   'city', 'address', 'postalCode', 'login', 'organization', 'inn', 'snils', 'ogrn', 'ogrnip',
-  'kpp', 'bik', 'passport', 'url', 'number', 'date', 'text', 'textarea',
+  'kpp', 'bik', 'passport', 'url', 'number', 'date', 'time', 'month', 'range', 'color', 'text', 'textarea',
   'title', 'middleInitial', 'gender', 'age', 'birthDay', 'birthMonth', 'birthYear', 'jobTitle', 'income',
   'addressLine1', 'addressLine2', 'addressLine3', 'addressLevel1', 'addressLevel3', 'country', 'countryName',
   'telCountryCode', 'telNational', 'telAreaCode', 'telLocal', 'telLocalPrefix', 'telLocalSuffix',
@@ -61,6 +61,10 @@ const RU_GENERATOR_BY_TYPE: Partial<Record<ValidType, string>> = {
   url: 'common:url',
   number: 'common:number',
   date: 'ru:date',
+  time: 'common:time',
+  month: 'common:month',
+  range: 'common:range',
+  color: 'common:color',
   text: 'common:text',
   textarea: 'common:textarea',
   title: 'ru:title',
@@ -135,6 +139,10 @@ const EN_GENERATOR_BY_TYPE: Partial<Record<ValidType, string>> = {
   url: 'en:url',
   number: 'common:number',
   date: 'en:date',
+  time: 'common:time',
+  month: 'common:month',
+  range: 'common:range',
+  color: 'common:color',
   text: 'en:text',
   textarea: 'common:textarea',
   title: 'en:title',
@@ -262,7 +270,7 @@ export function createCatalog(): CoreCatalog {
 export const DEFAULT_PROFILE_ID = 'ru-valid';
 export const EN_PROFILE_ID = 'en-valid';
 export const EDGE_PROFILE_ID = 'edge-cases';
-export const DEFAULT_SEED = 'fillforge';
+export const DEFAULT_SEED = 'dummydeck';
 
 const SEED_RE = /^[A-Za-z0-9_-]{1,64}$/;
 

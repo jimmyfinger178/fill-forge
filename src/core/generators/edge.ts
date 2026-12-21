@@ -126,6 +126,15 @@ const EDGE_BUILDERS: Record<Exclude<DataType, 'choice'>, EdgeBuilder> = {
     if (ctx.field.max !== null) values.push(String(ctx.field.max), String(ctx.field.max + 1));
     return values;
   },
+  time: (ctx) => textEdge(ctx, ['00:00', '23:59', '25:99', '12:34:56', 'abc']),
+  month: (ctx) => textEdge(ctx, ['2024-02', '2024-13', '2024-00', '0000-00', 'abc']),
+  range: (ctx) => {
+    const values = ['0', '100', '-1', '101', '50.5', 'abc'];
+    if (ctx.field.min !== null) values.push(String(ctx.field.min), String(ctx.field.min - 1));
+    if (ctx.field.max !== null) values.push(String(ctx.field.max), String(ctx.field.max + 1));
+    return values;
+  },
+  color: (ctx) => textEdge(ctx, ['#000000', '#ffffff', '#GGGGGG', 'red', '#12345']),
   text: (ctx) => textEdge(ctx, ['', '   ', 'a', '0', 'null', 'undefined', 'NaN']),
   textarea: (ctx) => [
     ...textEdge(ctx, ['', '   ']),

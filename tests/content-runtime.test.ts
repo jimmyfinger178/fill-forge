@@ -21,14 +21,14 @@ let mock: ChromeMock;
 
 beforeEach(() => {
   document.body.innerHTML = FORM;
-  document.documentElement.removeAttribute('data-fillforge-ui');
+  document.documentElement.removeAttribute('data-dummydeck-ui');
   mock = installChromeMock();
 });
 
 afterEach(() => {
   removeChromeMock();
   document.body.innerHTML = '';
-  document.querySelectorAll('[data-fillforge-ui]').forEach((el) => el.remove());
+  document.querySelectorAll('[data-dummydeck-ui]').forEach((el) => el.remove());
 });
 
 const confirmedSettings = {
@@ -40,7 +40,7 @@ const confirmedSettings = {
 
 function confirmCurrentHost(): void {
   const host = window.location.hostname.toLowerCase() || 'file';
-  mock.local.data['fillforge:settings'] = { ...confirmedSettings, confirmedDomains: { [host]: 1 } };
+  mock.local.data['dummydeck:settings'] = { ...confirmedSettings, confirmedDomains: { [host]: 1 } };
 }
 
 describe('content runtime: popup origin', () => {
@@ -100,17 +100,17 @@ describe('content runtime: popup origin', () => {
 describe('content runtime: context-menu origin', () => {
   it('shows the on-page confirmation overlay on an unconfirmed domain and fills only after the click', async () => {
     const host = window.location.hostname.toLowerCase() || 'file';
-    mock.local.data['fillforge:settings'] = { schemaVersion: 1, profileId: 'edge-cases', seed: 'menu-seed', confirmedDomains: {} };
+    mock.local.data['dummydeck:settings'] = { schemaVersion: 1, profileId: 'edge-cases', seed: 'menu-seed', confirmedDomains: {} };
     const response = await handleRequest({ type: 'ff:fill', profileId: 'menu', seed: 'menu', origin: 'menu' });
     expect(response).toMatchObject({ ok: true, kind: 'pending' });
 
-    const overlay = document.querySelector('[data-fillforge-ui]') as HTMLElement;
+    const overlay = document.querySelector('[data-dummydeck-ui]') as HTMLElement;
     expect(overlay).not.toBeNull();
     const shadow = overlay.shadowRoot as ShadowRoot;
     expect(shadow.textContent ?? '').toContain('ТЕСТОВЫЕ ДАННЫЕ');
     // Nothing has been filled yet.
     expect((document.querySelector('[name="email"]') as HTMLInputElement).value).toBe('');
-    expect((mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number> }).confirmedDomains).toEqual({});
+    expect((mock.local.data['dummydeck:settings'] as { confirmedDomains: Record<string, number> }).confirmedDomains).toEqual({});
 
     const confirm = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent?.startsWith('Подтвердить'));
     confirm?.click();
@@ -121,7 +121,7 @@ describe('content runtime: context-menu origin', () => {
     }
     expect((document.querySelector('[name="email"]') as HTMLInputElement).value).not.toBe('');
     // The click confirmed the domain in storage and persisted the profile/seed that were used.
-    const settings = mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number>; profileId: string; seed: string };
+    const settings = mock.local.data['dummydeck:settings'] as { confirmedDomains: Record<string, number>; profileId: string; seed: string };
     expect(Object.keys(settings.confirmedDomains)).toEqual([host]);
     // The menu flow uses saved settings, not the placeholder values in the request.
     expect(settings.profileId).toBe('edge-cases');
@@ -142,30 +142,95 @@ describe('content runtime: context-menu origin', () => {
   });
 
   it('cancelling the overlay leaves the domain unconfirmed and the form empty', async () => {
-    mock.local.data['fillforge:settings'] = { schemaVersion: 1, profileId: 'ru-valid', seed: 's', confirmedDomains: {} };
+    mock.local.data['dummydeck:settings'] = { schemaVersion: 1, profileId: 'ru-valid', seed: 's', confirmedDomains: {} };
     await handleRequest({ type: 'ff:fill', profileId: 'menu', seed: 'menu', origin: 'menu' });
-    const overlay = document.querySelector('[data-fillforge-ui]') as HTMLElement;
+    const overlay = document.querySelector('[data-dummydeck-ui]') as HTMLElement;
     const cancel = Array.from(overlay.shadowRoot?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Отмена');
     cancel?.click();
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(document.querySelector('[data-fillforge-ui]')).toBeNull();
+    expect(document.querySelector('[data-dummydeck-ui]')).toBeNull();
     expect((document.querySelector('[name="email"]') as HTMLInputElement).value).toBe('');
-    expect((mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number> }).confirmedDomains).toEqual({});
+    expect((mock.local.data['dummydeck:settings'] as { confirmedDomains: Record<string, number> }).confirmedDomains).toEqual({});
+  });
+});
+
+describe('content runtime: dry-run preview', () => {
+  it('returns a planned report without writing, confirming, showing the badge or notifying', async () => {
+    const response = await handleRequest({ type: 'ff:preview', profileId: 'ru-valid', seed: 'preview-seed' });
+    const fill = fillResponse(response);
+    expect(fill.report.dryRun).toBe(true);
+    expect(fill.report.seed).toBe('preview-seed');
+    expect(fill.report.counts.filled).toBe(3);
+    expect(fill.report.fields.every((f) => f.status === 'filled' && f.reason === 'ok')).toBe(true);
+    expect((document.querySelector('[name="email"]') as HTMLInputElement).value).toBe('');
+    expect((document.querySelector('[name="agree"]') as HTMLInputElement).checked).toBe(false);
+    expect(document.querySelector('[data-dummydeck-ui]')).toBeNull();
+    const sent = (mock.chrome.runtime as { sendMessage: { mock: { calls: unknown[][] } } }).sendMessage.mock.calls;
+    expect(sent.some((call) => (call[0] as { type?: string }).type === 'ff:report')).toBe(false);
+    expect((mock.local.data['dummydeck:settings'] as { confirmedDomains: Record<string, number> }).confirmedDomains ?? {}).toEqual({});
+  });
+
+  it('validates profile and seed like a real fill', async () => {
+    expect(await handleRequest({ type: 'ff:preview', profileId: 'nope', seed: 'ok' })).toMatchObject({ ok: false, code: 'invalid_profile' });
+    expect(await handleRequest({ type: 'ff:preview', profileId: 'ru-valid', seed: 'bad seed!' })).toMatchObject({ ok: false, code: 'invalid_seed' });
+  });
+});
+
+describe('content runtime: clear filled fields', () => {
+  it('clears only the fields written by the last fill and is unavailable afterwards', async () => {
+    confirmCurrentHost();
+    const filled = fillResponse(await handleRequest({ type: 'ff:fill', profileId: 'ru-valid', seed: 'abc', origin: 'popup' }));
+    expect(filled.report.counts.filled).toBe(3);
+    expect((document.querySelector('[name="email"]') as HTMLInputElement).value).not.toBe('');
+    expect((document.querySelector('[name="agree"]') as HTMLInputElement).checked).toBe(true);
+
+    const cleared = await handleRequest({ type: 'ff:clear' });
+    expect(cleared).toMatchObject({ ok: true, kind: 'cleared', cleared: 3, total: 3 });
+    expect((document.querySelector('[name="email"]') as HTMLInputElement).value).toBe('');
+    expect((document.querySelector('[name="phone"]') as HTMLInputElement).value).toBe('');
+    expect((document.querySelector('[name="agree"]') as HTMLInputElement).checked).toBe(false);
+
+    // A second clear finds nothing recorded for the last run.
+    const again = await handleRequest({ type: 'ff:clear' });
+    expect(again).toMatchObject({ ok: true, kind: 'cleared', cleared: 0 });
+    expect(!again.ok || again.kind !== 'cleared' || again.message).toContain('Очистка недоступна');
+  });
+
+  it('refuses to clear when nothing was filled and after the page URL changed', async () => {
+    const none = await handleRequest({ type: 'ff:clear' });
+    expect(none).toMatchObject({ ok: true, kind: 'cleared', cleared: 0 });
+
+    confirmCurrentHost();
+    await handleRequest({ type: 'ff:fill', profileId: 'ru-valid', seed: 'abc', origin: 'popup' });
+    window.history.pushState({}, '', '/other-page');
+    const navigated = await handleRequest({ type: 'ff:clear' });
+    expect(navigated).toMatchObject({ ok: true, kind: 'cleared', cleared: 0 });
+    expect(!navigated.ok || navigated.kind !== 'cleared' || navigated.message).toContain('Очистка недоступна');
+    expect((document.querySelector('[name="email"]') as HTMLInputElement).value).not.toBe('');
+    window.history.pushState({}, '', '/');
+  });
+
+  it('a dry-run preview never replaces the clear set of the previous fill', async () => {
+    confirmCurrentHost();
+    await handleRequest({ type: 'ff:fill', profileId: 'ru-valid', seed: 'abc', origin: 'popup' });
+    await handleRequest({ type: 'ff:preview', profileId: 'ru-valid', seed: 'abc' });
+    const cleared = await handleRequest({ type: 'ff:clear' });
+    expect(cleared).toMatchObject({ ok: true, kind: 'cleared', cleared: 3 });
   });
 });
 
 describe('content runtime: field picker', () => {
   function pickerHost(): HTMLElement | null {
-    return document.querySelector('[data-fillforge-ui="picker"]') as HTMLElement | null;
+    return document.querySelector('[data-dummydeck-ui="picker"]') as HTMLElement | null;
   }
 
   it('starts the picker without confirming the domain and saves a rule into storage v3 for this hostname', async () => {
     const host = window.location.hostname.toLowerCase() || 'file';
-    mock.local.data['fillforge:settings'] = { schemaVersion: 2, profileId: 'ru-valid', seed: 'saved-seed', confirmedDomains: {} };
+    mock.local.data['dummydeck:settings'] = { schemaVersion: 2, profileId: 'ru-valid', seed: 'saved-seed', confirmedDomains: {} };
     const response = await handleRequest({ type: 'ff:pick' });
     expect(response).toMatchObject({ ok: true, kind: 'pick' });
     // No domain confirmation happened and no form field was touched.
-    const settingsAfterStart = mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number>; schemaVersion: number };
+    const settingsAfterStart = mock.local.data['dummydeck:settings'] as { confirmedDomains: Record<string, number>; schemaVersion: number };
     expect(settingsAfterStart.confirmedDomains).toEqual({});
     expect(settingsAfterStart.schemaVersion).toBe(3);
     expect((document.querySelector('[name="email"]') as HTMLInputElement).value).toBe('');
@@ -190,15 +255,15 @@ describe('content runtime: field picker', () => {
     saveBtn.click();
     await new Promise((resolve) => setTimeout(resolve, 30));
 
-    const saved = mock.local.data['fillforge:settings'] as { rules: Record<string, { fieldKey: string; mode: string; value?: string; label: string; enabled: boolean }[]> };
+    const saved = mock.local.data['dummydeck:settings'] as { rules: Record<string, { fieldKey: string; mode: string; value?: string; label: string; enabled: boolean }[]> };
     expect(saved.rules[host]).toHaveLength(1);
     expect(saved.rules[host]?.[0]).toMatchObject({ fieldKey: 'd:email', mode: 'fixed', value: 'qa@example.test', label: 'Email', enabled: true });
     expect(shadow.textContent ?? '').toContain('сохранено');
 
     // The saved rule is applied by the next fill (keep the saved settings, confirm the host in them).
-    const withConfirmation = mock.local.data['fillforge:settings'] as { confirmedDomains: Record<string, number> };
+    const withConfirmation = mock.local.data['dummydeck:settings'] as { confirmedDomains: Record<string, number> };
     withConfirmation.confirmedDomains[host] = 1;
-    mock.local.data['fillforge:settings'] = withConfirmation;
+    mock.local.data['dummydeck:settings'] = withConfirmation;
     const fill = fillResponse(await handleRequest({ type: 'ff:fill', profileId: 'ru-valid', seed: 'abc', origin: 'popup' }));
     expect(fill.report.fields.find((f) => f.fieldKey === 'd:email')?.source).toBe('rule');
     expect((document.querySelector('[name="email"]') as HTMLInputElement).value).toBe('qa@example.test');
@@ -230,7 +295,7 @@ describe('content runtime: field picker', () => {
     };
     await save('first@example.test');
     await save('second@example.test');
-    const saved = mock.local.data['fillforge:settings'] as { rules: Record<string, { fieldKey: string; value?: string }[]> };
+    const saved = mock.local.data['dummydeck:settings'] as { rules: Record<string, { fieldKey: string; value?: string }[]> };
     expect(saved.rules[host]).toHaveLength(1);
     expect(saved.rules[host]?.[0]?.value).toBe('second@example.test');
   });

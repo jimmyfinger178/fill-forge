@@ -1,6 +1,6 @@
 // Demo page behaviour: completely offline, no network requests, no external resources.
 // It only demonstrates a custom ARIA combobox, a mock CAPTCHA counter, a closed shadow root
-// and counters proving that FillForge never submits forms or clicks CAPTCHA.
+// and counters proving that Dummy Deck never submits forms or clicks CAPTCHA.
 
 const CITIES = ['Москва', 'Санкт-Петербург', 'Новосибирск', 'Екатеринбург', 'Казань', 'Нижний Новгород', 'Челябинск', 'Самара', 'Омск', 'Ростов-на-Дону'];
 
@@ -101,7 +101,7 @@ if (captcha && captchaCounter) {
   captcha.appendChild(decoy);
 }
 
-// ---- Submit/reset counters: FillForge must never trigger them ----
+// ---- Submit/reset counters: Dummy Deck must never trigger them ----
 const submitButton = document.getElementById('submit-button');
 
 let submitAttempts = 0;
@@ -135,7 +135,7 @@ if (submitButton) {
 }
 
 // Expose read-only diagnostics for automated checks (e2e). No data leaves the page.
-window.__fillForgeDemo = {
+window.__dummyDeckDemo = {
   get submitAttempts() {
     return submitAttempts;
   },

@@ -20,6 +20,7 @@ interface RunOpts {
   totalMs?: number;
   comboboxMs?: number;
   confirmed?: boolean;
+  dryRun?: boolean;
 }
 
 async function fill(opts: RunOpts = {}): Promise<FillReport> {
@@ -33,6 +34,7 @@ async function fill(opts: RunOpts = {}): Promise<FillReport> {
     isDomainConfirmed: () => opts.confirmed ?? true,
     timeouts: { totalMs: opts.totalMs ?? 3000, comboboxMs: opts.comboboxMs ?? 800 },
     silent: true,
+    dryRun: opts.dryRun === true,
   });
 }
 
@@ -264,9 +266,6 @@ describe('content engine: guards and honest skips', () => {
         <label>Телефон <input name="phone" style="display:none" /></label>
         <label>Город <input name="city" hidden /></label>
         <label>Файл <input name="avatar" type="file" /></label>
-        <label>Цвет <input name="color" type="color" /></label>
-        <label>Диапазон <input name="volume" type="range" /></label>
-        <label>Месяц <input name="billing_month" type="month" /></label>
         <label>Дата и время <input name="meeting_at" type="datetime-local" /></label>
         <fieldset disabled><legend>Отключённая группа</legend><label>Логин <input name="login" /></label></fieldset>
         <label>Неизвестное <input name="foo_bar_baz" /></label>
@@ -279,10 +278,7 @@ describe('content engine: guards and honest skips', () => {
     expect(reasons).toContain('Телефон=skipped:hidden');
     expect(reasons).toContain('Город=skipped:hidden');
     expect(reasons).toContain('Файл=skipped:file_input');
-    expect(reasons.some((r) => r.startsWith('Цвет=skipped:unsupported_control'))).toBe(true);
-    expect(reasons.some((r) => r.startsWith('Диапазон=skipped:unsupported_control'))).toBe(true);
-    // month/datetime-local would reject the generated YYYY-MM-DD date, so they are skipped honestly.
-    expect(reasons.some((r) => r.startsWith('Месяц=skipped:unsupported_control'))).toBe(true);
+    // datetime-local would reject the generated date/time pair, so it is skipped honestly.
     expect(reasons.some((r) => r.startsWith('Дата и время=skipped:unsupported_control'))).toBe(true);
     expect(reasons).toContain('Логин=skipped:disabled');
     expect(reasons).toContain('Неизвестное=skipped:unclassified');
@@ -290,6 +286,45 @@ describe('content engine: guards and honest skips', () => {
     expect(field('first_name').value).toBe('');
     expect(field('email').value).toBe('');
     expect(field('phone').value).toBe('');
+  });
+
+  it('fills time, month, range and color inputs with valid native values', async () => {
+    mount(`
+      <form>
+        <label>Время <input name="visit_time" type="time" /></label>
+        <label>Месяц <input name="start_month" type="month" /></label>
+        <label>Громкость <input name="volume" type="range" min="10" max="20" /></label>
+        <label>Цвет <input name="favorite_color" type="color" /></label>
+      </form>
+    `);
+    const report = await fill();
+    expect(report.counts.filled).toBe(4);
+    expect(field('visit_time').value).toMatch(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+    expect(field('start_month').value).toMatch(/^\d{4}-(?:0[1-9]|1[0-2])$/);
+    const volume = Number(field('volume').value);
+    expect(volume).toBeGreaterThanOrEqual(10);
+    expect(volume).toBeLessThanOrEqual(20);
+    expect(field('favorite_color').value).toMatch(/^#[0-9a-f]{6}$/i);
+  });
+
+  it('dry-run reports the same plan but writes nothing to the page', async () => {
+    mount(`
+      <form>
+        <label>Имя <input name="first_name" type="text" /></label>
+        <label>Согласен <input type="checkbox" name="agree" /></label>
+        <label>Файл <input name="avatar" type="file" /></label>
+      </form>
+    `);
+    const planned = await fill({ dryRun: true });
+    expect(planned.dryRun).toBe(true);
+    expect(planned.counts).toEqual({ filled: 2, skipped: 1, unknown: 0 });
+    expect(field('first_name').value).toBe('');
+    expect(field('agree').checked).toBe(false);
+
+    const real = await fill();
+    expect(real.dryRun).toBeUndefined();
+    expect(real.counts).toEqual(planned.counts);
+    expect(field('first_name').value).not.toBe('');
   });
 
   it('never touches CAPTCHA containers or their fields', async () => {

@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Политика конфиденциальности — FillForge</title>
-    <meta name="description" content="FillForge не собирает, не передаёт и не продаёт персональные данные. Расширение работает полностью локально." />
+    <title>Политика конфиденциальности — Dummy Deck</title>
+    <meta name="description" content="Dummy Deck не собирает, не передаёт и не продаёт персональные данные. Расширение работает полностью локально." />
     <meta name="theme-color" content="#4338ca" />
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
     <header class="site-header">
       <div class="wrap header-row">
-        <a class="brand" href="index.html" aria-label="FillForge — на главную">
-          <span class="logo" aria-hidden="true">F</span>
-          <span>FillForge</span>
+        <a class="brand" href="index.html" aria-label="Dummy Deck — на главную">
+          <span class="logo" aria-hidden="true">DD</span>
+          <span>Dummy Deck</span>
         </a>
         <nav class="nav" aria-label="Разделы страницы">
           <a href="index.html#features">Возможности</a>
@@ -25,11 +25,11 @@
 
     <main id="main" class="section">
       <div class="wrap prose">
-        <h1 class="section-title">Политика конфиденциальности FillForge</h1>
-        <p class="section-lead">Действует для FillForge 0.3.0. Дата последнего обновления: 20.12.2026.</p>
+        <h1 class="section-title">Политика конфиденциальности Dummy Deck</h1>
+        <p class="section-lead">Действует для Dummy Deck 0.4.0. Дата последнего обновления: 21.12.2026.</p>
 
         <h2>Коротко</h2>
-        <p><strong>FillForge не собирает, не передаёт и не продаёт персональные данные.</strong> Расширение не имеет сетевых разрешений и не делает сетевых запросов: ни аналитики, ни телеметрии, ни рекламы, ни удалённых шрифтов и изображений. Всё работает локально на устройстве пользователя.</p>
+        <p><strong>Dummy Deck не собирает, не передаёт и не продаёт персональные данные.</strong> Расширение не имеет сетевых разрешений и не делает сетевых запросов: ни аналитики, ни телеметрии, ни рекламы, ни удалённых шрифтов и изображений. Всё работает локально на устройстве пользователя.</p>
 
         <h2>Какие данные обрабатываются и где хранятся</h2>
         <div class="table-wrap">
@@ -62,7 +62,7 @@
                 <td class="yes">Нет</td>
               </tr>
               <tr>
-                <th scope="row">Лицензионный ключ <code>FF1-…</code> и дата старта пробного периода</th>
+                <th scope="row">Лицензионный ключ <code>DD1-…</code> и дата старта пробного периода</th>
                 <td><code>chrome.storage.local</code></td>
                 <td>Офлайн-проверка лицензии и локальный отсчёт триала</td>
                 <td class="yes">Нет</td>
@@ -82,9 +82,9 @@
             </tbody>
           </table>
         </div>
-        <p><code>chrome.storage.sync</code> не используется. Синхронизация между устройствами отсутствует.</p>
+        <p><code>chrome.storage.sync</code> не используется. Синхронизация между устройствами отсутствует. Ключи хранилища имеют префикс <code>dummydeck:</code>; при первом запуске после обновления до 0.4.0 настройки и последний отчёт один раз переносятся из старых ключей <code>fillforge:*</code>.</p>
 
-        <h2>Чего FillForge не делает</h2>
+        <h2>Чего Dummy Deck не делает</h2>
         <ul class="checklist">
           <li><strong>Не читает</strong> то, что пользователь или страница уже ввели в поля формы (write-only: значения только записываются).</li>
           <li><strong>Не отправляет формы</strong>, не нажимает кнопки «Отправить»/«Сбросить» и ссылки, не трогает CAPTCHA и поля загрузки файлов.</li>
@@ -99,12 +99,13 @@
           <li><code>activeTab</code> — временный доступ к активной вкладке после клика по иконке или пункту контекстного меню.</li>
           <li><code>scripting</code> — внедрение content-скрипта по требованию.</li>
           <li><code>storage</code> — локальное хранение настроек, правил, лицензии и отчёта (без значений полей).</li>
-          <li><code>contextMenus</code> — пункт меню «Заполнить форму тестовыми данными (FillForge)».</li>
+          <li><code>contextMenus</code> — пункт меню «Заполнить форму тестовыми данными (Dummy Deck)».</li>
+          <li>Горячие клавиши <code>Alt+Shift+F</code> / <code>Alt+Shift+G</code> объявлены через <code>commands</code> и дополнительных разрешений не требуют.</li>
         </ul>
 
         <h2>Лицензионный ключ и пробный период</h2>
         <ul class="checklist">
-          <li>Ключ <code>FF1-…</code> проверяется <strong>офлайн</strong> через WebCrypto (ECDSA P-256 + SHA-256) со встроенным публичным ключом. Ни ключ, ни идентификатор устройства, ни статистика использования никуда не отправляются.</li>
+          <li>Ключ <code>DD1-…</code> проверяется <strong>офлайн</strong> через WebCrypto (ECDSA P-256 + SHA-256) со встроенным публичным ключом. Ни ключ, ни идентификатор устройства, ни статистика использования никуда не отправляются.</li>
           <li>Приватный ключ подписи хранится только у владельца продукта и отсутствует в репозитории и сборке.</li>
           <li>Пробный период локальный: дата старта хранится в <code>chrome.storage.local</code> и не перезаписывается расширением. Очистка данных расширения сбрасывает её — это ограничение локального механизма, а не сбор данных.</li>
           <li>При покупке лицензии (вручную через GitHub Issue) имя для лицензии и контакт, добровольно указанные покупателем, используются только для выпуска и отправки ключа и не публикуются. Не указывайте в Issue платёжные или паспортные данные.</li>
@@ -124,7 +125,7 @@
     <footer class="site-footer">
       <div class="wrap footer-row">
         <div>
-          <p><strong>FillForge</strong> · v0.3.0 · <span class="muted">Только тестовые данные. Всё локально.</span></p>
+          <p><strong>Dummy Deck</strong> · v0.4.0 · <span class="muted">Только тестовые данные. Всё локально.</span></p>
         </div>
         <nav class="footer-links" aria-label="Ссылки">
           <a href="index.html">Главная</a>

@@ -95,6 +95,8 @@ export interface FillReport {
   counts: FillCounts;
   fields: FieldReport[];
   indicatorShown: boolean;
+  /** Present and true for a dry-run ("Проверить страницу") report: nothing was written. */
+  dryRun?: boolean;
 }
 
 export function countStatuses(fields: readonly Pick<FieldReport, 'status'>[]): FillCounts {

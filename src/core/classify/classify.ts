@@ -806,6 +806,10 @@ export function classifyField(field: FieldDescriptor): DataType | null {
       // A date picker with autocomplete="bday" asks for the persona's birth date, not a neutral date.
       return signals.autoTokens.includes('bday') ? 'birthDate' : 'date';
     }
+    if (inputType === 'time') return 'time';
+    if (inputType === 'month') return 'month';
+    if (inputType === 'range') return 'range';
+    if (inputType === 'color') return 'color';
   }
 
   let best = pickBest(field, signals, 'strong');

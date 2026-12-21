@@ -70,7 +70,7 @@ describe('license scripts: issue', () => {
     const team = buildPayload({ edition: 'team', name: 'QA Team', days: '365' }, NOW_S);
     expect(team.seats).toBe(5);
 
-    const demo = buildPayload({ edition: 'demo', name: 'FillForge Demo', exp: '2030-12-31', id: 'demo-x', iat: '100' }, NOW_S);
+    const demo = buildPayload({ edition: 'demo', name: 'Dummy Deck Demo', exp: '2030-12-31', id: 'demo-x', iat: '100' }, NOW_S);
     expect(demo).toMatchObject({ edition: 'demo', seats: 1, id: 'demo-x', iat: 100, exp: parseExpiryDate('2030-12-31') });
     expect(formatExpiryDate(demo.exp)).toBe('2030-12-31');
 
@@ -95,7 +95,7 @@ describe('license scripts: issue', () => {
   it('signs a key that verifies with WebCrypto using the matching public key', async () => {
     const payload = buildPayload({ edition: 'team', name: 'QA Team', seats: '5', days: '365', id: 'team-1' }, NOW_S);
     const key = signLicense(payload, TEST_PRIVATE_KEY_PEM);
-    expect(key).toMatch(/^FF1-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    expect(key).toMatch(/^DD1-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
     const verified = await verifyLicenseKey(key, NOW_MS, TEST_PUBLIC_KEY_SPKI_BASE64);
     expect(verified).toMatchObject({ status: 'valid', edition: 'team', daysLeft: 365 });
     if (verified.status === 'valid') expect(verified.payload).toEqual(payload);

@@ -1,4 +1,4 @@
-// Rule set exchange format "fillforge.rules/v1": deterministic serialization for export
+// Rule set exchange format "dummydeck.rules/v1": deterministic serialization for export
 // and strict parsing for import. Pure and DOM-free.
 // Fixed rule values belong to the exported file (it is the user's own data), but they are
 // never logged, placed into error messages or rendered in the UI.
@@ -12,7 +12,9 @@ import {
   type FieldRule,
 } from './model';
 
-export const RULES_FILE_FORMAT = 'fillforge.rules/v1';
+export const RULES_FILE_FORMAT = 'dummydeck.rules/v1';
+/** Legacy format marker written by FillForge <= 0.3.0; accepted on import only. */
+export const LEGACY_RULES_FILE_FORMAT = 'fillforge.rules/v1';
 export const DEFAULT_RULE_SET_NAME = 'Набор по умолчанию';
 /** Upper bound for pasted/uploaded exchange text, in characters. */
 export const RULES_FILE_MAX_LENGTH = 5_000_000;
@@ -87,7 +89,7 @@ export function ruleSetFileData(named: { id: string; name: string; rules: readon
   return { id: DEFAULT_RULE_SET_ID, name: DEFAULT_RULE_SET_NAME, rules: defaultRules.map(copyRuleForExport) };
 }
 
-/** Serializes one rule set into the "fillforge.rules/v1" document text. */
+/** Serializes one rule set into the "dummydeck.rules/v1" document text. */
 export function serializeRuleSetFile(data: RuleSetFileData, hostname: string, exportedAt: number = Date.now()): string {
   const file: RuleSetFile = {
     format: RULES_FILE_FORMAT,
@@ -120,7 +122,7 @@ export function parseRuleSetFile(rawText: string, options: ParseRuleSetFileOptio
     return parseError('Не удалось разобрать JSON: проверьте синтаксис файла.');
   }
   if (!isRecord(raw)) return parseError(`Ожидается JSON-объект формата ${RULES_FILE_FORMAT}.`);
-  if (raw['format'] !== RULES_FILE_FORMAT) {
+  if (raw['format'] !== RULES_FILE_FORMAT && raw['format'] !== LEGACY_RULES_FILE_FORMAT) {
     return parseError(`Неизвестный формат файла. Ожидается «${RULES_FILE_FORMAT}».`);
   }
 

@@ -165,26 +165,24 @@ function drawText(text, x, y, scale, r, g, b, a = 255) {
   return cursor;
 }
 
-// Brand tile with the "F" glyph.
+// Brand tile with a neutral "field + check" mark (no brand letter).
 fillRoundedRect(36, 40, 88, 88, 22, 255, 255, 255, 240);
 fillRoundedRect(44, 48, 72, 72, 16, 67, 56, 202, 255);
-// F in white.
-for (let gy = 0; gy < 7; gy++) {
-  for (let gx = 0; gx < 5; gx++) {
-    if (GLYPHS.F[gy][gx] !== '1') continue;
-    fillRoundedRect(62 + gx * 8, 60 + gy * 8, 8, 8, 1, 255, 255, 255, 255);
-  }
-}
-// Check mark (gold) at the bottom-right of the tile.
+// Form field outline in white.
+fillRoundedRect(61, 57, 46, 54, 9, 255, 255, 255, 255);
+fillRoundedRect(67, 63, 34, 42, 4, 67, 56, 202, 255);
+fillRoundedRect(73, 72, 22, 4, 2, 255, 255, 255, 255);
+fillRoundedRect(73, 81, 14, 4, 2, 255, 255, 255, 255);
+// Check mark (gold) at the bottom-right of the field.
 const check = [
-  [96, 112], [102, 118], [108, 124], [114, 118], [120, 112], [126, 106],
+  [89, 99], [95, 105], [101, 111], [107, 105], [113, 99], [119, 93],
 ];
-for (const [cx, cy] of check) fillRoundedRect(cx - 3, cy - 3, 8, 8, 3, 251, 191, 36, 255);
+for (const [cx, cy] of check) fillRoundedRect(cx - 4, cy - 4, 10, 10, 4, 251, 191, 36, 255);
 
 // Title and tagline.
-drawText('FillForge', 148, 52, 5, 255, 255, 255, 255);
+drawText('Dummy Deck', 148, 56, 4, 255, 255, 255, 255);
 drawText('TEST DATA', 150, 108, 3, 199, 203, 245, 255);
-drawText('one click form fill', 150, 142, 2, 232, 234, 255, 235);
+drawText('test data for forms', 150, 142, 2, 232, 234, 255, 235);
 
 // Bottom strip: three feature chips.
 const chips = [

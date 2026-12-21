@@ -32,6 +32,10 @@ export interface PopupActions {
   onSeedInput(value: string): void;
   onRandomSeed(): void;
   onFill(): void;
+  /** Dry-run: checks the page without writing anything. */
+  onPreview(): void;
+  /** Clears only fields written by the last fill on the current page. */
+  onClearFilled(): void;
   onConfirmAndFill(): void;
   onCancelConfirm(): void;
   onRevokeDomain(hostname: string): void;
@@ -82,12 +86,24 @@ function plural(n: number, one: string, few: string, many: string): string {
   return many;
 }
 
-function summaryLine(counts: { filled: number; skipped: number; unknown: number }): string {
+function summaryLine(counts: { filled: number; skipped: number; unknown: number }, dryRun = false): string {
+  if (dryRun) {
+    const parts: string[] = [`Будет заполнено: ${counts.filled}`];
+    if (counts.skipped > 0) parts.push(`будет пропущено: ${counts.skipped}`);
+    if (counts.unknown > 0) parts.push(`неизвестно: ${counts.unknown}`);
+    return parts.join(' · ');
+  }
   const parts: string[] = [`Заполнено: ${counts.filled}`];
   if (counts.skipped > 0) parts.push(`пропущено: ${counts.skipped}`);
   if (counts.unknown > 0) parts.push(`неизвестно: ${counts.unknown}`);
   return parts.join(' · ');
 }
+
+const DRY_STATUS_TEXT: Record<FieldReport['status'], string> = {
+  filled: 'Будет заполнено',
+  skipped: 'Будет пропущено',
+  unknown: 'Неизвестно',
+};
 
 const STATUS_CLASS: Record<FieldReport['status'], string> = {
   filled: 'status-filled',
@@ -99,27 +115,33 @@ function renderReport(state: PopupState, actions: PopupActions): HTMLElement | n
   const report = state.report;
   if (!report) return null;
   const session = state.sessionReport;
+  const dryRun = report.dryRun === true;
   const section = el('section', { className: 'section report', testId: 'report' });
   const header = el('div', { className: 'report-header' },
-    el('h2', { text: 'Отчёт о заполнении' }),
+    el('h2', { text: dryRun ? 'Проверка страницы (dry-run)' : 'Отчёт о заполнении' }),
     el('span', { className: 'badge-test', text: 'ТЕСТОВЫЕ ДАННЫЕ' }),
   );
   section.append(header);
 
   section.append(el('p', { className: 'muted', text: `${report.profileTitle} · профиль «${report.profileId}»` }));
-  section.append(el('p', { className: 'summary', testId: 'report-summary', text: summaryLine(report.counts) }));
+  section.append(el('p', { className: 'summary', testId: 'report-summary', text: summaryLine(report.counts, dryRun) }));
   section.append(el('p', { className: 'muted small', text: `Seed: ${report.seed} · ${report.durationMs} мс · домен ${report.hostname}` }));
+  if (dryRun) {
+    section.append(el('p', { className: 'notice ok', text: 'Предпросмотр: значения не записывались, существующие значения полей не читались. Показан план заполнения.', testId: 'dry-run-notice' }));
+  }
 
   // Local report export (Pro): JSON or CSV, metadata only — field values never reach the file.
   const pro = state.access.pro;
-  const exportRow = el('div', { className: 'row export-row' });
-  const jsonBtn = el('button', { className: 'btn ghost small', text: pro ? 'Экспорт JSON' : 'Экспорт JSON · Pro', attrs: { type: 'button', title: 'Сохранить отчёт в JSON (без значений полей)' }, testId: 'export-report-json' });
-  jsonBtn.addEventListener('click', () => actions.onExportReport('json'));
-  const csvBtn = el('button', { className: 'btn ghost small', text: pro ? 'Экспорт CSV' : 'Экспорт CSV · Pro', attrs: { type: 'button', title: 'Сохранить отчёт в CSV для таблиц (без значений полей)' }, testId: 'export-report-csv' });
-  csvBtn.addEventListener('click', () => actions.onExportReport('csv'));
-  exportRow.append(jsonBtn, csvBtn);
-  section.append(exportRow);
-  section.append(el('p', { className: 'muted small', text: 'Экспорт отчёта (Pro) сохраняет только метаданные: ключи, подписи, статусы и причины. Значения полей в файл не попадают.' }));
+  if (!dryRun) {
+    const exportRow = el('div', { className: 'row export-row' });
+    const jsonBtn = el('button', { className: 'btn ghost small', text: pro ? 'Экспорт JSON' : 'Экспорт JSON · Pro', attrs: { type: 'button', title: 'Сохранить отчёт в JSON (без значений полей)' }, testId: 'export-report-json' });
+    jsonBtn.addEventListener('click', () => actions.onExportReport('json'));
+    const csvBtn = el('button', { className: 'btn ghost small', text: pro ? 'Экспорт CSV' : 'Экспорт CSV · Pro', attrs: { type: 'button', title: 'Сохранить отчёт в CSV для таблиц (без значений полей)' }, testId: 'export-report-csv' });
+    csvBtn.addEventListener('click', () => actions.onExportReport('csv'));
+    exportRow.append(jsonBtn, csvBtn);
+    section.append(exportRow);
+    section.append(el('p', { className: 'muted small', text: 'Экспорт отчёта (Pro) сохраняет только метаданные: ключи, подписи, статусы и причины. Значения полей в файл не попадают.' }));
+  }
   if (state.reportMessage) {
     section.append(el('p', {
       className: `notice ${state.reportMessage.tone === 'ok' ? 'ok' : 'error'}`,
@@ -127,7 +149,7 @@ function renderReport(state: PopupState, actions: PopupActions): HTMLElement | n
       testId: 'report-message',
     }));
   }
-  if (!report.indicatorShown) {
+  if (!dryRun && !report.indicatorShown) {
     section.append(el('p', { className: 'notice warn', text: 'Не удалось показать индикатор на странице — отчёт всё равно сформирован.' }));
   }
 
@@ -139,13 +161,15 @@ function renderReport(state: PopupState, actions: PopupActions): HTMLElement | n
       const item = el('li', { className: `field ${STATUS_CLASS[field.status]}`, testId: 'report-field' });
       const top = el('div', { className: 'field-top' },
         el('span', { className: 'field-label', text: field.label }),
-        el('span', { className: 'field-status', text: STATUS_TEXT[field.status] }),
+        el('span', { className: 'field-status', text: dryRun ? DRY_STATUS_TEXT[field.status] : STATUS_TEXT[field.status] }),
       );
       const metaParts: string[] = [];
       if (field.dataType) metaParts.push(`тип: ${field.dataType}`);
       if (field.source === 'rule') metaParts.push('источник: правило');
       if (field.frame === 'iframe') metaParts.push('iframe');
-      const reasonText = REASON_TEXT[field.reason] ?? field.reason;
+      const reasonText = dryRun && field.reason === 'ok'
+        ? 'Поле будет заполнено при запуске'
+        : (REASON_TEXT[field.reason] ?? field.reason);
       const reason = field.detail ? `${reasonText} — ${field.detail}` : reasonText;
       item.append(top);
       if (metaParts.length > 0) item.append(el('div', { className: 'field-meta', text: metaParts.join(' · ') }));
@@ -155,7 +179,7 @@ function renderReport(state: PopupState, actions: PopupActions): HTMLElement | n
     section.append(list);
   }
 
-  if (session && session.startedAt !== report.startedAt) {
+  if (!dryRun && session && session.startedAt !== report.startedAt) {
     section.append(el('p', { className: 'muted small', text: `Предыдущее заполнение: ${formatTime(session.startedAt)} — ${summaryLine(session.counts)}` }));
   }
   return section;
@@ -167,9 +191,9 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
   // ---- Header ----
   const header = el('header', { className: 'header' },
     el('div', { className: 'brand' },
-      el('span', { className: 'logo', text: 'F', attrs: { 'aria-hidden': 'true' } }),
+      el('span', { className: 'logo', text: 'DD', attrs: { 'aria-hidden': 'true' } }),
       el('div', {},
-        el('h1', { text: 'FillForge' }),
+        el('h1', { text: 'Dummy Deck' }),
         el('p', { className: 'tagline', text: 'Тестовые данные для форм — локально и без сети' }),
       ),
     ),
@@ -205,7 +229,7 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
     const code = el('code', { className: 'host', text: state.hostname, testId: 'hostname' });
     const card = el('div', { className: 'confirm-card', testId: 'confirm-card' },
       el('div', { className: 'confirm-title', text: 'Новый домен' }),
-      el('p', { text: 'FillForge ещё не работал на этом сайте. Подтвердите домен, чтобы заполнять здесь формы тестовыми данными.' }),
+      el('p', { text: 'Dummy Deck ещё не работал на этом сайте. Подтвердите домен, чтобы заполнять здесь формы тестовыми данными.' }),
       el('p', { className: 'muted small' }, 'Домен: ', code),
       el('p', { className: 'muted small', text: 'Согласие запоминается только для этого домена. Отозвать его можно в разделе «Подтверждённые сайты».' }),
       el('div', { className: 'row' },
@@ -257,8 +281,19 @@ export function renderPopup(root: HTMLElement, state: PopupState, actions: Popup
     actionsRow.append(fillBtn, copyBtn);
     form.append(actionsRow);
 
+    const toolsRow = el('div', { className: 'row actions-row' });
+    const previewBtn = el('button', { className: 'btn ghost grow', text: state.busy ? 'Проверяем…' : 'Проверить страницу', attrs: { type: 'button', title: 'Dry-run: показать, какие поля будут заполнены, ничего не записывая' }, testId: 'preview' });
+    if (state.busy) previewBtn.setAttribute('disabled', 'disabled');
+    previewBtn.addEventListener('click', actions.onPreview);
+    const clearBtn = el('button', { className: 'btn ghost', text: 'Очистить заполненное', attrs: { type: 'button', title: 'Очистить только поля, записанные последним заполнением на этой странице' }, testId: 'clear-filled' });
+    if (state.busy) clearBtn.setAttribute('disabled', 'disabled');
+    clearBtn.addEventListener('click', actions.onClearFilled);
+    toolsRow.append(previewBtn, clearBtn);
+    form.append(toolsRow);
+
     if (state.notice) form.append(el('p', { className: 'notice ok', text: state.notice, testId: 'notice' }));
     form.append(el('p', { className: 'muted small', text: 'Заполнение не отправляет форму. CAPTCHA и загрузка файлов пропускаются с указанием причины.' }));
+    form.append(el('p', { className: 'muted small', text: 'Горячие клавиши: Alt+Shift+F — заполнить, Alt+Shift+G — новый seed и заполнить. Изменить их можно на странице chrome://extensions/shortcuts.' }));
     root.append(form);
   }
 
@@ -337,7 +372,7 @@ function renderLicense(state: PopupState, actions: PopupActions): HTMLElement {
 
   const keyInput = el('input', {
     className: 'input mono',
-    attrs: { id: 'license-key', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'FF1-…', 'aria-label': 'Лицензионный ключ' },
+    attrs: { id: 'license-key', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'DD1-…', 'aria-label': 'Лицензионный ключ' },
     testId: 'license-key',
   });
   keyInput.value = state.licenseKeyDraft;
@@ -516,7 +551,7 @@ function renderRules(state: PopupState, actions: PopupActions): HTMLElement {
     const exportBtn = el('button', {
       className: 'btn ghost small',
       text: pro ? 'Экспорт набора' : 'Экспорт набора · Pro',
-      attrs: { type: 'button', title: 'Сохранить активный набор в JSON-файл fillforge.rules/v1' },
+      attrs: { type: 'button', title: 'Сохранить активный набор в JSON-файл dummydeck.rules/v1' },
       testId: 'export-rules',
     });
     exportBtn.addEventListener('click', actions.onExportRuleSet);
@@ -531,10 +566,10 @@ function renderRules(state: PopupState, actions: PopupActions): HTMLElement {
     section.append(transferRow);
 
     if (state.showImport) {
-      section.append(el('p', { className: 'muted small', text: 'Вставьте JSON набора правил в формате fillforge.rules/v1. Неизвестные ключи отбрасываются, файл с ошибкой не импортируется.' }));
+      section.append(el('p', { className: 'muted small', text: 'Вставьте JSON набора правил в формате dummydeck.rules/v1. Неизвестные ключи отбрасываются, файл с ошибкой не импортируется.' }));
       const textarea = el('textarea', {
         className: 'input mono import-input',
-        attrs: { rows: '4', placeholder: '{"format":"fillforge.rules/v1",…}', 'aria-label': 'JSON набора правил', spellcheck: 'false', autocomplete: 'off' },
+        attrs: { rows: '4', placeholder: '{"format":"dummydeck.rules/v1",…}', 'aria-label': 'JSON набора правил', spellcheck: 'false', autocomplete: 'off' },
         testId: 'import-input',
       }) as HTMLTextAreaElement;
       textarea.value = state.importText;

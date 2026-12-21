@@ -25,6 +25,10 @@ export type DataType =
   | 'url'
   | 'number'
   | 'date'
+  | 'time'
+  | 'month'
+  | 'range'
+  | 'color'
   | 'text'
   | 'textarea'
   | 'consent'
@@ -114,6 +118,10 @@ export const DATA_TYPES: readonly DataType[] = [
   'url',
   'number',
   'date',
+  'time',
+  'month',
+  'range',
+  'color',
   'text',
   'textarea',
   'consent',

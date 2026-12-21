@@ -3,15 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FillForge — демо-форма</title>
+    <title>Dummy Deck — демо-форма</title>
     <link rel="stylesheet" href="demo.css" />
   </head>
   <body>
     <header class="top">
       <div class="brand">
-        <span class="logo" aria-hidden="true">F</span>
+        <span class="logo" aria-hidden="true">DD</span>
         <div>
-          <h1>FillForge — демо-страница</h1>
+          <h1>Dummy Deck — демо-страница</h1>
           <p class="muted">Офлайн-песочница для проверки расширения. Ничего не отправляется и не уходит в сеть.</p>
         </div>
       </div>
@@ -21,7 +21,7 @@
     <main>
       <section class="card" aria-labelledby="reg-title">
         <h2 id="reg-title">Форма регистрации</h2>
-        <p class="muted">Откройте popup FillForge на этой вкладке, подтвердите домен и нажмите «Заполнить форму».</p>
+        <p class="muted">Откройте popup Dummy Deck на этой вкладке, подтвердите домен и нажмите «Заполнить форму».</p>
 
         <form id="registration-form" novalidate autocomplete="off">
           <div class="grid">
@@ -549,7 +549,7 @@
           <li>Профиль «Edge-cases» вставляет XSS-строки, 5000 символов, битые контрольные суммы и пограничные даты без падений; одинаковый seed даёт одинаковые значения.</li>
           <li>Кнопки «Отправить» и «Сбросить» не нажимаются: счётчик нажатий остаётся нулевым на всех формах, поля CAPTCHA не трогаются.</li>
           <li>Сгенерированные значения не содержат HTML-разметки, даже если это XSS-строка: она остаётся обычным текстом.</li>
-          <li>На странице виден бейдж «ТЕСТОВЫЕ ДАННЫЕ · FillForge».</li>
+          <li>На странице виден бейдж «ТЕСТОВЫЕ ДАННЫЕ · Dummy Deck».</li>
         </ul>
       </section>
     </main>

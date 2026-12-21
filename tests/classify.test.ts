@@ -211,8 +211,10 @@ describe('classifyField: honesty about the unknown', () => {
     expect(classifyField(d({ placeholder: '...' }))).toBeNull();
     expect(classifyField(d({ name: 'country' }))).toBe('countryName');
     expect(classifyField(d({ control: 'select', name: 'gender' }))).toBe('gender');
-    expect(classifyField(d({ inputType: 'color' }))).toBeNull();
-    expect(classifyField(d({ inputType: 'range', name: 'volume' }))).toBeNull();
+    expect(classifyField(d({ inputType: 'color' }))).toBe('color');
+    expect(classifyField(d({ inputType: 'range', name: 'volume' }))).toBe('range');
+    expect(classifyField(d({ inputType: 'time', name: 'foo' }))).toBe('time');
+    expect(classifyField(d({ inputType: 'month', name: 'foo' }))).toBe('month');
   });
 
   it('does not classify a city field as a birth date or vice versa', () => {

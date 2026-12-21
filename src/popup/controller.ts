@@ -97,10 +97,10 @@ function storageArea(): KeyValueArea | null {
 
 async function loadSessionReport(): Promise<FillReport | null> {
   try {
-    const session = chrome.storage.session as unknown as { get(key: string): Promise<Record<string, unknown>> } | undefined;
+    const session = chrome.storage.session as unknown as { get(keys: string | string[]): Promise<Record<string, unknown>> } | undefined;
     if (!session) return null;
-    const raw = await session.get('fillforge:sessionReport');
-    const value = raw['fillforge:sessionReport'];
+    const raw = await session.get(['dummydeck:sessionReport', 'fillforge:sessionReport']);
+    const value = raw['dummydeck:sessionReport'] ?? raw['fillforge:sessionReport'];
     if (value && typeof value === 'object' && (value as { version?: unknown }).version === 1 && Array.isArray((value as { fields?: unknown }).fields)) {
       return value as FillReport;
     }
@@ -155,7 +155,7 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
     confirmed: false,
     profiles: profileViews(),
     selectedProfileId: 'ru-valid',
-    seed: 'fillforge',
+    seed: 'dummydeck',
     seedEdited: false,
     report: null,
     sessionReport: null,
@@ -346,7 +346,7 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
         }
       }
       if (response.report.counts.filled > 0) {
-        await setBadge(tab.id, 'T', '#4338ca', `FillForge: заполнено полей — ${response.report.counts.filled}`);
+        await setBadge(tab.id, 'T', '#4338ca', `Dummy Deck: заполнено полей — ${response.report.counts.filled}`);
       }
       paint();
       return;
@@ -361,6 +361,94 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
       if (response.code === 'domain_not_confirmed') {
         state.confirmed = false;
       }
+      setError(response.message);
+      paint();
+      return;
+    }
+    setError(USER_ERROR_TEXT.unknown);
+    paint();
+  };
+
+  const previewOnActiveTab = async (activeSettings: Settings): Promise<void> => {
+    if (!tab || tab.restricted || tab.hostname === null) {
+      setError(USER_ERROR_TEXT.restricted_page);
+      paint();
+      return;
+    }
+    state.busy = true;
+    state.error = null;
+    state.notice = null;
+    paint();
+
+    const injected = await injectContent(tab.id);
+    if (!injected.ok) {
+      state.busy = false;
+      setError(injected.message);
+      paint();
+      return;
+    }
+
+    const response: ContentResponse = await sendToContent(tab.id, {
+      type: 'ff:preview',
+      profileId: activeSettings.profileId,
+      seed: activeSettings.seed,
+    });
+    state.busy = false;
+
+    if (response.ok && response.kind === 'fill') {
+      // A dry-run report is shown but never stored as the last/session report.
+      state.report = response.report;
+      state.reportMessage = null;
+      paint();
+      return;
+    }
+    if (response.ok && response.kind === 'pending') {
+      state.notice = response.message;
+      paint();
+      return;
+    }
+    if (!response.ok) {
+      setError(response.message);
+      paint();
+      return;
+    }
+    setError(USER_ERROR_TEXT.unknown);
+    paint();
+  };
+
+  const clearOnActiveTab = async (): Promise<void> => {
+    if (!tab || tab.restricted || tab.hostname === null) {
+      setError(USER_ERROR_TEXT.restricted_page);
+      paint();
+      return;
+    }
+    state.busy = true;
+    state.error = null;
+    state.notice = null;
+    paint();
+
+    const injected = await injectContent(tab.id);
+    if (!injected.ok) {
+      state.busy = false;
+      setError(injected.message);
+      paint();
+      return;
+    }
+
+    const response: ContentResponse = await sendToContent(tab.id, { type: 'ff:clear' });
+    state.busy = false;
+    if (response.ok && response.kind === 'cleared') {
+      if (state.report) {
+        state.reportMessage = { tone: response.cleared > 0 ? 'ok' : 'error', text: response.message };
+      } else if (response.cleared > 0) {
+        state.notice = response.message;
+      } else {
+        setError(response.message);
+      }
+      paint();
+      return;
+    }
+    if (!response.ok) {
       setError(response.message);
       paint();
       return;
@@ -432,6 +520,21 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
         }
         await fillOnActiveTab(next);
       })();
+    },
+
+    onPreview(): void {
+      if (state.busy || !settings) return;
+      if (!isValidSeed(state.seed)) {
+        setError(USER_ERROR_TEXT.invalid_seed);
+        paint();
+        return;
+      }
+      void previewOnActiveTab({ ...settings, seed: state.seed, profileId: state.selectedProfileId });
+    },
+
+    onClearFilled(): void {
+      if (state.busy || !settings) return;
+      void clearOnActiveTab();
     },
 
     onConfirmAndFill(): void {
@@ -759,7 +862,7 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
         paint();
         return;
       }
-      const filename = `fillforge-rules-${safeHostForFilename(host)}-${(activeNamed?.id ?? DEFAULT_RULE_SET_ID).slice(0, 40)}-${fileTimestamp(at)}.json`;
+      const filename = `dummydeck-rules-${safeHostForFilename(host)}-${(activeNamed?.id ?? DEFAULT_RULE_SET_ID).slice(0, 40)}-${fileTimestamp(at)}.json`;
       const result = downloadTextFile(filename, text, 'application/json;charset=utf-8', options.downloadEnv ?? {});
       state.rulesMessage = result.ok
         ? { tone: 'ok', text: `Файл набора «${data.name}» сохранён: ${result.filename} (правил: ${data.rules.length}).` }
@@ -835,7 +938,7 @@ export function createPopupController(root: HTMLElement, options: PopupControlle
       if (!settings || state.licenseBusy) return;
       const key = state.licenseKeyDraft.trim();
       if (key.length === 0) {
-        state.licenseMessage = { tone: 'error', text: 'Введите лицензионный ключ вида FF1-…' };
+        state.licenseMessage = { tone: 'error', text: 'Введите лицензионный ключ вида DD1-…' };
         paint();
         return;
       }

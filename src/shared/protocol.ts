@@ -27,13 +27,26 @@ export interface PickRequest {
   type: 'ff:pick';
 }
 
-export type ContentRequest = PingRequest | FillRequest | PickRequest;
+/** Dry-run: classify and plan without writing to the page or reading field values. */
+export interface PreviewRequest {
+  type: 'ff:preview';
+  profileId: string;
+  seed: string;
+}
+
+/** Clears only the fields written by the last fill on the current page. */
+export interface ClearRequest {
+  type: 'ff:clear';
+}
+
+export type ContentRequest = PingRequest | FillRequest | PickRequest | PreviewRequest | ClearRequest;
 
 export type ContentResponse =
   | { ok: true; kind: 'pong'; hostname: string; version: string }
   | { ok: true; kind: 'fill'; report: FillReport }
   | { ok: true; kind: 'pending'; message: string }
   | { ok: true; kind: 'pick'; message: string }
+  | { ok: true; kind: 'cleared'; cleared: number; total: number; message: string }
   | { ok: false; kind: 'error'; code: UserErrorCode; message: string };
 
 /** Sent by the content script to the service worker after a fill (updates badge + session report). */
@@ -73,6 +86,10 @@ export function isContentRequest(value: unknown): value is ContentRequest {
   const candidate = value as { type?: unknown; profileId?: unknown; seed?: unknown; origin?: unknown };
   if (candidate.type === 'ff:ping') return true;
   if (candidate.type === 'ff:pick') return true;
+  if (candidate.type === 'ff:clear') return true;
+  if (candidate.type === 'ff:preview') {
+    return typeof candidate.profileId === 'string' && typeof candidate.seed === 'string';
+  }
   if (candidate.type === 'ff:fill') {
     return (
       typeof candidate.profileId === 'string' &&
@@ -95,7 +112,7 @@ export function isContentResponse(value: unknown): value is ContentResponse {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as { ok?: unknown; kind?: unknown };
   if (candidate.ok === true) {
-    return candidate.kind === 'pong' || candidate.kind === 'fill' || candidate.kind === 'pending' || candidate.kind === 'pick';
+    return candidate.kind === 'pong' || candidate.kind === 'fill' || candidate.kind === 'pending' || candidate.kind === 'pick' || candidate.kind === 'cleared';
   }
   if (candidate.ok === false) return candidate.kind === 'error';
   return false;

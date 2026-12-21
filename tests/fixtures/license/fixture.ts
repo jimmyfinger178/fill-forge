@@ -14,7 +14,7 @@ export function signWithFixtureKey(payload: Record<string, unknown>): string {
   const json = JSON.stringify(payload);
   const payloadSegment = Buffer.from(json, 'utf8').toString('base64url');
   const signature = sign('sha256', Buffer.from(payloadSegment, 'ascii'), { key: createPrivateKey(TEST_PRIVATE_KEY_PEM), dsaEncoding: 'ieee-p1363' });
-  return `FF1-${payloadSegment}.${signature.toString('base64url')}`;
+  return `DD1-${payloadSegment}.${signature.toString('base64url')}`;
 }
 
 export function fixturePayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {

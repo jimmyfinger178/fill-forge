@@ -1,5 +1,5 @@
 // Packages dist/ into a zip archive suitable for GitHub Releases.
-// Usage: npm run package   -> release/fill-forge-<version>.zip
+// Usage: npm run package   -> release/dummy-deck-<version>.zip
 import { deflateRawSync } from 'node:zlib';
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
@@ -117,7 +117,7 @@ export async function packageRelease() {
   const releaseDir = join(root, 'release');
   await rm(releaseDir, { recursive: true, force: true });
   await mkdir(releaseDir, { recursive: true });
-  const zipPath = join(releaseDir, `fill-forge-${manifest.version}.zip`);
+  const zipPath = join(releaseDir, `dummy-deck-${manifest.version}.zip`);
   await writeFile(zipPath, zip);
   return { zipPath, files: files.map((f) => f.name), size: zip.length };
 }

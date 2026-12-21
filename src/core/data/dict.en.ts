@@ -138,6 +138,6 @@ export const TEXT_PHRASES_EN = [
   'Test value for form validation',
   'Checking text input on this form',
   'Order note: please contact me after 3 PM',
-  'Automated test filled by FillForge',
+  'Automated test filled by Dummy Deck',
   'Sample message for the support team',
 ] as const;

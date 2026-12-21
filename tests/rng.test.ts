@@ -10,15 +10,15 @@ describe('hash', () => {
   });
 
   it('cyrb128 returns 4 unsigned 32-bit words, deterministic', () => {
-    const a = cyrb128('fillforge');
-    const b = cyrb128('fillforge');
+    const a = cyrb128('dummydeck');
+    const b = cyrb128('dummydeck');
     expect(a).toEqual(b);
     for (const word of a) {
       expect(Number.isInteger(word)).toBe(true);
       expect(word).toBeGreaterThanOrEqual(0);
       expect(word).toBeLessThan(2 ** 32);
     }
-    expect(cyrb128('fillforge')).not.toEqual(cyrb128('fillforge2'));
+    expect(cyrb128('dummydeck')).not.toEqual(cyrb128('dummydeck2'));
   });
 });
 

@@ -15,10 +15,10 @@ import {
 import type { FillReport } from '../../src/shared/result';
 
 const STORE_SCREENSHOTS = 'store-assets/screenshots';
-const PICKER_HOST = '[data-fillforge-ui="picker"]';
+const PICKER_HOST = '[data-dummydeck-ui="picker"]';
 const RULE_VALUE = 'Значение для теста <b>1</b>';
 const DEMO_KEY =
-  'FF1-eyJ2IjoxLCJpZCI6ImRlbW8tMjAyNi1wdWJsaWMiLCJlZGl0aW9uIjoiZGVtbyIsIm5hbWUiOiJGaWxsRm9yZ2UgRGVtbyIsInNlYXRzIjoxLCJpYXQiOjE3OTc3MDgyNzUsImV4cCI6MTkyNDk5MTk5OX0.oCcy4BNyNBsi9vZMZfJLiexHNt3SyHRwMiTuGV9cJDCtmIn4HoKyWX2h-xUNpjr57y6PGZHI4d10DBf9BLnhBA';
+  'DD1-eyJ2IjoxLCJpZCI6ImRlbW8tMjAyNi1wdWJsaWMiLCJlZGl0aW9uIjoiZGVtbyIsIm5hbWUiOiJEdW1teSBEZWNrIERlbW8iLCJzZWF0cyI6MSwiaWF0IjoxNzk3NzA4Mjc1LCJleHAiOjE5MjQ5OTE5OTl9.F8X-g_MqTCkkD-RLd5pVJjU8n6MzY1lhe-r3GnvHOoteShrJez2772nDjyUHYe44_yHN_dRg_7kklREP4mQtqg';
 const PRO_GATE = 'Доступно в Pro — активируйте ключ или начните пробный период.';
 
 interface StoredRule {
@@ -49,7 +49,7 @@ async function pickerState(
   demo: Page,
 ): Promise<{ hint: string; hintShown: boolean; toast: string; guard: string; guardShown: boolean; saveDisabled: boolean | null }> {
   return demo.evaluate(() => {
-    const host = document.querySelector('[data-fillforge-ui="picker"]') as HTMLElement | null;
+    const host = document.querySelector('[data-dummydeck-ui="picker"]') as HTMLElement | null;
     const root = host?.shadowRoot ?? null;
     const hintBar = root?.querySelector('div[role="status"]') as HTMLElement | null;
     const hint = hintBar?.querySelector('span')?.textContent ?? '';
@@ -160,8 +160,8 @@ async function readDownload(page: Page, index: number): Promise<{ name: string; 
 
 async function readSessionReport(session: ExtensionSession): Promise<unknown> {
   return session.serviceWorker.evaluate(async () => {
-    const raw = await chrome.storage.session.get('fillforge:sessionReport');
-    return raw['fillforge:sessionReport'] ?? null;
+    const raw = await chrome.storage.session.get('dummydeck:sessionReport');
+    return raw['dummydeck:sessionReport'] ?? null;
   });
 }
 
@@ -207,7 +207,7 @@ async function popupCanvasShot(popup: Page, name: string, scrollTo?: string): Pr
 
 test.describe.configure({ mode: 'serial' });
 
-test.describe('FillForge Pro: picker, rules, license and paid features', () => {
+test.describe('Dummy Deck Pro: picker, rules, license and paid features', () => {
   let session: ExtensionSession;
 
   test.beforeAll(async () => {
@@ -242,14 +242,14 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
 
     // Page buttons are intercepted while picking: nothing is submitted.
     const before = await demo.evaluate(() => ({
-      attempts: (window as unknown as { __fillForgeDemo?: { submitAttempts: number } }).__fillForgeDemo?.submitAttempts ?? -1,
+      attempts: (window as unknown as { __dummyDeckDemo?: { submitAttempts: number } }).__dummyDeckDemo?.submitAttempts ?? -1,
       clicked: document.body.dataset.submitClicked ?? '',
     }));
     const submit = demo.locator('#submit-button');
     await submit.scrollIntoViewIfNeeded();
     await submit.click();
     const after = await demo.evaluate(() => ({
-      attempts: (window as unknown as { __fillForgeDemo?: { submitAttempts: number } }).__fillForgeDemo?.submitAttempts ?? -1,
+      attempts: (window as unknown as { __dummyDeckDemo?: { submitAttempts: number } }).__dummyDeckDemo?.submitAttempts ?? -1,
       clicked: document.body.dataset.submitClicked ?? '',
     }));
     expect(after.attempts).toBe(before.attempts);
@@ -306,8 +306,8 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     const menuTab = await tabIdForUrl(session, DEMO_URL);
     expect(menuTab).not.toBeNull();
     await fillTabViaWorker(session, menuTab as number, { profileId: 'ru-valid', seed: 'menu', origin: 'menu' });
-    await expect(menuDemo.locator('[data-fillforge-ui]')).toHaveCount(1, { timeout: 10_000 });
-    const overlayText = await menuDemo.evaluate(() => document.querySelector('[data-fillforge-ui]')?.shadowRoot?.textContent ?? '');
+    await expect(menuDemo.locator('[data-dummydeck-ui]')).toHaveCount(1, { timeout: 10_000 });
+    const overlayText = await menuDemo.evaluate(() => document.querySelector('[data-dummydeck-ui]')?.shadowRoot?.textContent ?? '');
     expect(overlayText).toContain('ещё не подтверждён');
     expect(overlayText).toContain('Подтвердить и заполнить');
     await pageShot(menuDemo, '05-on-page-confirm');
@@ -323,7 +323,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await expect.poll(async () => (await pickerState(demo)).toast).toContain('Правило для поля «Поле без подсказок» сохранено.');
     await expect(picker(demo)).toHaveCount(0, { timeout: 8000 });
 
-    const afterGenerator = await readStorage<StoredSettings>(session, 'fillforge:settings');
+    const afterGenerator = await readStorage<StoredSettings>(session, 'dummydeck:settings');
     const generatorRules = afterGenerator?.rules?.['127.0.0.1'] ?? [];
     expect(generatorRules).toHaveLength(1);
     expect(generatorRules[0]).toMatchObject({
@@ -343,7 +343,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await picker(demo).locator('button', { hasText: 'Сохранить' }).click();
     await expect(picker(demo)).toHaveCount(0, { timeout: 8000 });
 
-    const afterFixed = await readStorage<StoredSettings>(session, 'fillforge:settings');
+    const afterFixed = await readStorage<StoredSettings>(session, 'dummydeck:settings');
     const fixedRules = afterFixed?.rules?.['127.0.0.1'] ?? [];
     expect(fixedRules).toHaveLength(1);
     expect(fixedRules[0]).toMatchObject({ fieldKey: 'd:mystery-field', mode: 'fixed', value: RULE_VALUE, enabled: true });
@@ -369,11 +369,11 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     expect(mysteryRow?.meta).toBe('источник: правило');
     expect(mysteryRow?.reason).toBe('Значение записано');
 
-    const report = await readStorage<FillReport>(session, 'fillforge:lastReport');
+    const report = await readStorage<FillReport>(session, 'dummydeck:lastReport');
     const sessionReport = await readSessionReport(session);
     expect(JSON.stringify(report)).not.toContain(RULE_VALUE);
     expect(JSON.stringify(sessionReport)).not.toContain(RULE_VALUE);
-    expect(await demo.evaluate(() => (window as unknown as { __fillForgeDemo?: { submitAttempts: number } }).__fillForgeDemo?.submitAttempts ?? -1)).toBe(0);
+    expect(await demo.evaluate(() => (window as unknown as { __dummyDeckDemo?: { submitAttempts: number } }).__dummyDeckDemo?.submitAttempts ?? -1)).toBe(0);
 
     // Store screenshots: the filled page, the payment section, the report popup.
     await demo.bringToFront();
@@ -419,10 +419,10 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
 
     // A named set already in storage is visible but switching to it is gated.
     await session.serviceWorker.evaluate(async () => {
-      const raw = await chrome.storage.local.get('fillforge:settings');
-      const current = raw['fillforge:settings'] as Record<string, unknown>;
+      const raw = await chrome.storage.local.get('dummydeck:settings');
+      const current = raw['dummydeck:settings'] as Record<string, unknown>;
       current['ruleSets'] = { '127.0.0.1': [{ id: 'named-set', name: 'Рабочий', rules: [] }] };
-      await chrome.storage.local.set({ 'fillforge:settings': current });
+      await chrome.storage.local.set({ 'dummydeck:settings': current });
     });
     const namedPopup = await openPopupForDemo(session);
     await namedPopup.locator('[data-testid="toggle-rules"]').click();
@@ -432,7 +432,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await expect(namedItem).toContainText('Рабочий');
     await namedItem.locator('[data-testid="set-select"]').click();
     await expect(namedPopup.locator('[data-testid="rules-message"]')).toHaveText(PRO_GATE);
-    const unchanged = await readStorage<StoredSettings>(session, 'fillforge:settings');
+    const unchanged = await readStorage<StoredSettings>(session, 'dummydeck:settings');
     expect(unchanged?.activeSetId?.['127.0.0.1']).toBeUndefined();
     await namedItem.locator('[data-testid="set-rename"]').click();
     await expect(namedPopup.locator('[data-testid="rules-message"]')).toHaveText(PRO_GATE);
@@ -443,10 +443,10 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
 
     // Remove the injected named set so later Pro tests start from a clean list.
     await session.serviceWorker.evaluate(async () => {
-      const raw = await chrome.storage.local.get('fillforge:settings');
-      const current = raw['fillforge:settings'] as Record<string, unknown>;
+      const raw = await chrome.storage.local.get('dummydeck:settings');
+      const current = raw['dummydeck:settings'] as Record<string, unknown>;
       delete current['ruleSets'];
-      await chrome.storage.local.set({ 'fillforge:settings': current });
+      await chrome.storage.local.set({ 'dummydeck:settings': current });
     });
     await popup.close();
     await namedPopup.close();
@@ -462,7 +462,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
 
     // Empty key.
     await popup.locator('[data-testid="license-activate"]').click();
-    await expect(popup.locator('[data-testid="license-message"]')).toHaveText('Введите лицензионный ключ вида FF1-…');
+    await expect(popup.locator('[data-testid="license-message"]')).toHaveText('Введите лицензионный ключ вида DD1-…');
 
     // A key with a corrupted signature is rejected offline.
     // Flip a character well inside the signature (the last base64url char is padding-heavy).
@@ -470,7 +470,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await popup.locator('[data-testid="license-key"]').fill(brokenKey);
     await popup.locator('[data-testid="license-activate"]').click();
     await expect(popup.locator('[data-testid="license-message"]')).toHaveText(
-      'Ключ недействителен: Подпись ключа не совпадает с ключом FillForge.',
+      'Ключ недействителен: Подпись ключа не совпадает с ключом Dummy Deck.',
     );
     await expect(popup.locator('[data-testid="license-chip"]')).toHaveText('Бесплатно');
 
@@ -485,7 +485,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await expect(popup.locator('[data-testid="license-key"]')).toHaveValue('');
     await expect(popup.locator('[data-testid="license-remove"]')).toBeVisible();
 
-    const stored = await readStorage<StoredSettings>(session, 'fillforge:settings');
+    const stored = await readStorage<StoredSettings>(session, 'dummydeck:settings');
     expect(stored?.license?.edition).toBe('demo');
     expect(stored?.license?.payload).toMatchObject({ id: 'demo-2026-public', exp: 1924991999, seats: 1 });
 
@@ -500,7 +500,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await expect(popup.locator('[data-testid="trial-start"]')).toHaveCount(0);
     await expect(popup.locator('[data-testid="license-status"]')).toContainText('Пробный период Pro: осталось 14 дней');
     await expect(popup.locator('[data-testid="license-chip"]')).toHaveText('DEMO-лицензия');
-    const trialSettings = await readStorage<StoredSettings>(session, 'fillforge:settings');
+    const trialSettings = await readStorage<StoredSettings>(session, 'dummydeck:settings');
     expect(typeof trialSettings?.trialStartedAt).toBe('number');
 
     // Removing the key keeps the trial running but drops the stored license.
@@ -510,7 +510,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await expect(popup.locator('[data-testid="license-chip"]')).toHaveText('Pro активен');
     await expect(popup.locator('[data-testid="license-status"]')).toContainText('Пробный период Pro');
     await expect(popup.locator('[data-testid="trial-start"]')).toHaveCount(0);
-    const afterRemove = await readStorage<StoredSettings>(session, 'fillforge:settings');
+    const afterRemove = await readStorage<StoredSettings>(session, 'dummydeck:settings');
     expect(afterRemove?.license ?? null).toBeNull();
     expect(afterRemove?.trialStartedAt).toBe(trialSettings?.trialStartedAt);
     await demo.close();
@@ -530,16 +530,16 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     const createdItem = popup.locator('[data-testid="set-item"][data-set-id]');
     await expect(createdItem).toHaveCount(1);
     await expect(createdItem).toContainText('Рабочий');
-    const createdSettings = await readStorage<StoredSettings>(session, 'fillforge:settings');
+    const createdSettings = await readStorage<StoredSettings>(session, 'dummydeck:settings');
     const createdId = createdSettings?.ruleSets?.['127.0.0.1']?.[0]?.id ?? '';
     expect(createdId).not.toBe('');
     expect(createdSettings?.activeSetId?.['127.0.0.1']).toBe(createdId);
 
     // Switch to the default set and back.
     await popup.locator('[data-testid="set-item"]').first().locator('[data-testid="set-select"]').check();
-    await expect.poll(async () => (await readStorage<StoredSettings>(session, 'fillforge:settings'))?.activeSetId?.['127.0.0.1']).toBeUndefined();
+    await expect.poll(async () => (await readStorage<StoredSettings>(session, 'dummydeck:settings'))?.activeSetId?.['127.0.0.1']).toBeUndefined();
     await createdItem.locator('[data-testid="set-select"]').check();
-    await expect.poll(async () => (await readStorage<StoredSettings>(session, 'fillforge:settings'))?.activeSetId?.['127.0.0.1']).toBe(createdId);
+    await expect.poll(async () => (await readStorage<StoredSettings>(session, 'dummydeck:settings'))?.activeSetId?.['127.0.0.1']).toBe(createdId);
 
     // Duplicate, rename and delete a named set.
     await createdItem.locator('[data-testid="set-duplicate"]').click();
@@ -559,7 +559,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await popup.locator('[data-testid="set-item"]').first().locator('[data-testid="set-select"]').check();
     await patchDownloads(popup);
     await popup.locator('[data-testid="export-rules"]').click();
-    await expect(popup.locator('[data-testid="rules-message"]')).toContainText('Файл набора «Набор по умолчанию» сохранён: fillforge-rules-127.0.0.1-default-');
+    await expect(popup.locator('[data-testid="rules-message"]')).toContainText('Файл набора «Набор по умолчанию» сохранён: dummydeck-rules-127.0.0.1-default-');
     const exported = await readDownload(popup, 0);
     expect(exported).not.toBeNull();
     const exportedFile = JSON.parse(exported?.text ?? '{}') as {
@@ -568,7 +568,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
       hostname?: string;
       ruleSet?: { id?: string; name?: string; rules?: Array<{ value?: string }> };
     };
-    expect(exportedFile.format).toBe('fillforge.rules/v1');
+    expect(exportedFile.format).toBe('dummydeck.rules/v1');
     expect(typeof exportedFile.exportedAt).toBe('number');
     expect(exportedFile.hostname).toBe('127.0.0.1');
     expect(exportedFile.ruleSet?.id).toBe('default');
@@ -576,7 +576,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
 
     // Import a new set: it becomes active and the textarea is cleared.
     const importFile = JSON.stringify({
-      format: 'fillforge.rules/v1',
+      format: 'dummydeck.rules/v1',
       exportedAt: 1797708275000,
       hostname: '127.0.0.1',
       ruleSet: {
@@ -594,7 +594,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     await expect(popup.locator('[data-testid="rules-message"]')).toHaveText('Импорт выполнен: создан новый набор «Импорт», правил в файле: 2.');
     await expect(popup.locator('[data-testid="import-input"]')).toHaveValue('');
     await expect.poll(async () => {
-      const settings = await readStorage<StoredSettings>(session, 'fillforge:settings');
+      const settings = await readStorage<StoredSettings>(session, 'dummydeck:settings');
       return settings?.activeSetId?.['127.0.0.1'] ?? '';
     }).toBe('imported-set');
 
@@ -610,10 +610,10 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
     // Invalid files explain the problem and keep the text for editing.
     await popup.locator('[data-testid="import-input"]').fill('{"format":"nope"}');
     await popup.locator('[data-testid="import-rules"]').click();
-    await expect(popup.locator('[data-testid="rules-message"]')).toHaveText('Неизвестный формат файла. Ожидается «fillforge.rules/v1».');
+    await expect(popup.locator('[data-testid="rules-message"]')).toHaveText('Неизвестный формат файла. Ожидается «dummydeck.rules/v1».');
     await expect(popup.locator('[data-testid="import-input"]')).toHaveValue('{"format":"nope"}');
     const duplicateFile = JSON.stringify({
-      format: 'fillforge.rules/v1',
+      format: 'dummydeck.rules/v1',
       ruleSet: {
         id: 'dup-set',
         name: 'Дубли',
@@ -638,22 +638,22 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
 
     await patchDownloads(popup);
     await popup.locator('[data-testid="export-report-json"]').click();
-    await expect(popup.locator('[data-testid="report-message"]')).toContainText('Отчёт сохранён: fillforge-report-127.0.0.1-');
+    await expect(popup.locator('[data-testid="report-message"]')).toContainText('Отчёт сохранён: dummydeck-report-127.0.0.1-');
     const jsonDownload = await readDownload(popup, 0);
     expect(jsonDownload).not.toBeNull();
-    expect(jsonDownload?.name).toMatch(/^fillforge-report-127\.0\.0\.1-\d{8}-\d{6}\.json$/);
+    expect(jsonDownload?.name).toMatch(/^dummydeck-report-127\.0\.0\.1-\d{8}-\d{6}\.json$/);
     const exportedReport = JSON.parse(jsonDownload?.text ?? '{}') as {
       format?: string;
       exportedAt?: unknown;
       report?: { fields?: Array<{ source?: string }> };
     };
-    expect(exportedReport.format).toBe('fillforge.report/v1');
+    expect(exportedReport.format).toBe('dummydeck.report/v1');
     expect(typeof exportedReport.exportedAt).toBe('string');
     expect(JSON.stringify(exportedReport)).not.toContain(RULE_VALUE);
     expect(exportedReport.report?.fields?.some((field) => field.source === 'rule')).toBe(true);
 
     await popup.locator('[data-testid="export-report-csv"]').click();
-    await expect(popup.locator('[data-testid="report-message"]')).toContainText('Отчёт сохранён: fillforge-report-127.0.0.1-');
+    await expect(popup.locator('[data-testid="report-message"]')).toContainText('Отчёт сохранён: dummydeck-report-127.0.0.1-');
     const csvDownload = await readDownload(popup, 1);
     expect(csvDownload).not.toBeNull();
     const csv = csvDownload?.text ?? '';
@@ -679,7 +679,7 @@ test.describe('FillForge Pro: picker, rules, license and paid features', () => {
         ],
         indicatorShown: false,
       };
-      await chrome.storage.local.set({ 'fillforge:lastReport': report });
+      await chrome.storage.local.set({ 'dummydeck:lastReport': report });
     });
     const formulaPopup = await openPopupForDemo(session);
     await patchDownloads(formulaPopup);

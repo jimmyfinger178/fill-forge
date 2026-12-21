@@ -5,7 +5,7 @@ export type LicenseEdition = 'pro' | 'team' | 'demo';
 
 export const LICENSE_EDITIONS: readonly LicenseEdition[] = ['pro', 'team', 'demo'];
 
-/** Signed payload of a license key: FF1-<base64url(payloadJSON)>.<base64url(signature)>. */
+/** Signed payload of a license key: DD1-<base64url(payloadJSON)>.<base64url(signature)>. */
 export interface LicensePayload {
   v: 1;
   id: string;
@@ -68,8 +68,8 @@ export function sanitizeStoredLicense(raw: unknown): StoredLicense | null {
   if (!isRecord(raw)) return null;
   const key = raw['key'];
   if (typeof key !== 'string' || key.length < 10 || key.length > LICENSE_KEY_MAX_LENGTH) return null;
-  if (!key.startsWith('FF1-') || /[\s\u0000-\u001f\u007f]/.test(key)) return null;
-  if (!/^FF1-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key)) return null;
+  if (!key.startsWith('DD1-') || /[\s\u0000-\u001f\u007f]/.test(key)) return null;
+  if (!/^DD1-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key)) return null;
   const payload = sanitizeLicensePayload(raw['payload']);
   if (!payload) return null;
   if (raw['edition'] !== payload.edition) return null;

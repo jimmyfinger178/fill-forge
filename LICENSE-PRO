@@ -1,11 +1,11 @@
-FillForge Pro Source-Available License
+Dummy Deck Pro Source-Available License
 ======================================
 
-Copyright (c) 2026 FillForge contributors. All rights reserved.
+Copyright (c) 2026 Dummy Deck contributors. All rights reserved.
 
-This license applies to the Pro modules of FillForge: the contents of the `src/pro/`
-directory (including `src/pro/publicKey.ts`) and any license keys issued by the FillForge
-author, unless a file states otherwise. The rest of the FillForge source code is licensed
+This license applies to the Pro modules of Dummy Deck: the contents of the `src/pro/`
+directory (including `src/pro/publicKey.ts`) and any license keys issued by the Dummy Deck
+author, unless a file states otherwise. The rest of the Dummy Deck source code is licensed
 under the MIT License (see LICENSE); the MIT License does not apply to `src/pro/`.
 
 1. What you may do without a paid license (evaluation and study)
@@ -17,7 +17,7 @@ under the MIT License (see LICENSE); the MIT License does not apply to `src/pro/
 
 2. Commercial use requires a paid license
 
-   Commercial use of the Pro modules requires an active FillForge Pro or Team license
+   Commercial use of the Pro modules requires an active Dummy Deck Pro or Team license
    purchased from the copyright holder. "Commercial use" includes, without limitation:
    - use of the Pro modules in a business or by a team to test, fill or validate forms for
      clients, customers, employers or any commercial product or service;
@@ -29,7 +29,7 @@ under the MIT License (see LICENSE); the MIT License does not apply to `src/pro/
 
 3. License keys
 
-   License keys issued by FillForge are personal or team credentials. You may not share,
+   License keys issued by Dummy Deck are personal or team credentials. You may not share,
    publish, resell or transfer a key unless the key explicitly allows it (for example, the
    public DEMO license key, which is granted for free evaluation and is not a paid license).
    The DEMO license key and the 14-day local trial give access to the Pro features for

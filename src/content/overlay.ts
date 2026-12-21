@@ -4,7 +4,7 @@
 
 export type OverlayMode = 'badge' | 'confirm';
 
-const HOST_ATTRIBUTE = 'data-fillforge-ui';
+const HOST_ATTRIBUTE = 'data-dummydeck-ui';
 
 export function styled<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, styles: Partial<CSSStyleDeclaration>, text?: string): HTMLElementTagNameMap[K] {
   const el = doc.createElement(tag);
@@ -49,7 +49,7 @@ export interface ConfirmOverlayOptions {
 function makeHost(doc: Document, kind: string): { host: HTMLElement; shadow: ShadowRoot } {
   const host = doc.createElement('div');
   host.setAttribute(HOST_ATTRIBUTE, kind);
-  host.setAttribute('data-fillforge-version', '1');
+  host.setAttribute('data-dummydeck-version', '1');
   host.style.position = 'fixed';
   host.style.zIndex = '2147483647';
   host.style.top = '0';
@@ -78,8 +78,8 @@ export function createPickerHost(doc: Document): { host: HTMLElement; shadow: Sh
   return makeHost(doc, 'picker');
 }
 
-/** Small persistent badge: "ТЕСТОВЫЕ ДАННЫЕ · FillForge". */
-export function mountBadge(doc: Document, text = 'ТЕСТОВЫЕ ДАННЫЕ · FillForge'): OverlayController {
+/** Small persistent badge: "ТЕСТОВЫЕ ДАННЫЕ · Dummy Deck". */
+export function mountBadge(doc: Document, text = 'ТЕСТОВЫЕ ДАННЫЕ · Dummy Deck'): OverlayController {
   const { host, shadow } = createHost(doc);
   const wrap = styled(doc, 'div', {
     position: 'fixed', right: '12px', bottom: '12px', display: 'flex', alignItems: 'center', gap: '6px',
@@ -122,17 +122,17 @@ export function mountConfirmOverlay(doc: Document, options: ConfirmOverlayOption
     font: '13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif', pointerEvents: 'auto',
   });
   wrap.setAttribute('role', 'dialog');
-  wrap.setAttribute('aria-label', 'FillForge: подтверждение домена');
+  wrap.setAttribute('aria-label', 'Dummy Deck: подтверждение домена');
 
   const badge = styled(doc, 'div', {
     alignSelf: 'flex-start', padding: '3px 8px', borderRadius: '999px', background: COLORS.badgeBg,
     color: COLORS.badgeText, font: '600 10px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
     letterSpacing: '0.03em',
-  }, 'ТЕСТОВЫЕ ДАННЫЕ · FillForge');
+  }, 'ТЕСТОВЫЕ ДАННЫЕ · Dummy Deck');
 
   const title = styled(doc, 'div', { fontWeight: '700', fontSize: '14px' }, 'Заполнить форму тестовыми данными?');
   const text = styled(doc, 'div', { color: COLORS.muted },
-    `Домен ${options.hostname} ещё не подтверждён. Подтвердите его, чтобы FillForge мог заполнять формы на этом сайте.`);
+    `Домен ${options.hostname} ещё не подтверждён. Подтвердите его, чтобы Dummy Deck мог заполнять формы на этом сайте.`);
   const status = styled(doc, 'div', { color: COLORS.muted, fontSize: '12px', minHeight: '0' }, '');
   status.setAttribute('aria-live', 'polite');
 

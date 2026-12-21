@@ -57,9 +57,9 @@ describe('settings storage (local only)', () => {
     const area = memoryArea();
     const settings = await loadSettings(area, knownProfile);
     expect(settings.profileId).toBe('ru-valid');
-    expect(settings.seed).toBe('fillforge');
+    expect(settings.seed).toBe('dummydeck');
     expect(settings.confirmedDomains).toEqual({});
-    expect(area.data['fillforge:settings']).toEqual(settings);
+    expect(area.data['dummydeck:settings']).toEqual(settings);
   });
 
   it('round-trips saved settings and never requires network', async () => {
@@ -80,11 +80,50 @@ describe('settings storage (local only)', () => {
       writes++;
       await originalSet(items);
     };
-    area.data['fillforge:settings'] = { schemaVersion: 0, profileId: 'nope', seed: 123, confirmedDomains: { 'example.test': 'soon' } };
+    area.data['dummydeck:settings'] = { schemaVersion: 0, profileId: 'nope', seed: 123, confirmedDomains: { 'example.test': 'soon' } };
     const loaded = await loadSettings(area, knownProfile);
     expect(loaded).toEqual(defaultSettings());
-    expect(area.data['fillforge:settings']).toEqual(defaultSettings());
+    expect(area.data['dummydeck:settings']).toEqual(defaultSettings());
     expect(writes).toBe(1);
+  });
+
+  it('migrates settings stored under the legacy fillforge:settings key once and removes the legacy key', async () => {
+    const area = memoryArea({
+      'fillforge:settings': { schemaVersion: 2, profileId: 'edge-cases', seed: 'old-seed', confirmedDomains: { 'example.test': 7 } },
+    });
+    const loaded = await loadSettings(area, knownProfile);
+    expect(loaded.profileId).toBe('edge-cases');
+    expect(loaded.seed).toBe('old-seed');
+    expect(loaded.confirmedDomains).toEqual({ 'example.test': 7 });
+    expect(area.data['dummydeck:settings']).toEqual(loaded);
+    expect('fillforge:settings' in area.data).toBe(false);
+
+    // A fresh key always wins over a stale legacy copy.
+    const area2 = memoryArea({
+      'dummydeck:settings': { ...defaultSettings(), seed: 'fresh' },
+      'fillforge:settings': { ...defaultSettings(), seed: 'stale' },
+    });
+    const loaded2 = await loadSettings(area2, knownProfile);
+    expect(loaded2.seed).toBe('fresh');
+    expect('fillforge:settings' in area2.data).toBe(true);
+  });
+
+  it('migrates the last report from the legacy key and keeps the report when migration write fails', async () => {
+    const legacyReport: FillReport = {
+      version: 1, hostname: 'example.test', profileId: 'ru-valid', profileTitle: 'Валидный пользователь RU', seed: 's',
+      startedAt: 1, durationMs: 2, counts: { filled: 0, skipped: 1, unknown: 0 },
+      fields: [{ fieldKey: '0:email', label: 'Email', dataType: 'email', status: 'skipped', reason: 'hidden', frame: 'top' }],
+      indicatorShown: true,
+    };
+    const area = memoryArea({ 'fillforge:lastReport': legacyReport });
+    expect(await loadLastReport(area)).toEqual(legacyReport);
+    expect(area.data['dummydeck:lastReport']).toEqual(legacyReport);
+    expect('fillforge:lastReport' in area.data).toBe(false);
+
+    const failing = memoryArea({ 'fillforge:lastReport': legacyReport });
+    failing.failWrite = true;
+    expect(await loadLastReport(failing)).toEqual(legacyReport);
+    expect(failing.data['fillforge:lastReport']).toEqual(legacyReport);
   });
 
   it('sanitizes corrupted storage contents', () => {
@@ -93,7 +132,7 @@ describe('settings storage (local only)', () => {
       knownProfile,
     );
     expect(settings.profileId).toBe('ru-valid');
-    expect(settings.seed).toBe('fillforge');
+    expect(settings.seed).toBe('dummydeck');
     expect(settings.confirmedDomains).toEqual({ 'good.test': 5 });
     expect(sanitizeSettings('garbage', knownProfile).profileId).toBe('ru-valid');
     expect(sanitizeSettings(null, knownProfile).confirmedDomains).toEqual({});
@@ -183,7 +222,7 @@ describe('settings storage (local only)', () => {
 
   it('migrates v1/v2 settings to v3 preserving confirmedDomains, profile and seed', async () => {
     const area = memoryArea({
-      'fillforge:settings': {
+      'dummydeck:settings': {
         schemaVersion: 1,
         profileId: 'edge-cases',
         seed: 'old-seed',
@@ -200,7 +239,7 @@ describe('settings storage (local only)', () => {
     expect(settings.activeSetId).toEqual({});
     expect(settings.license).toBeNull();
     expect(settings.trialStartedAt).toBeNull();
-    expect(area.data['fillforge:settings']).toEqual(settings);
+    expect(area.data['dummydeck:settings']).toEqual(settings);
 
     // A second load is canonical: nothing is rewritten.
     let writes = 0;
@@ -247,7 +286,7 @@ describe('settings storage (local only)', () => {
 
   it('sanitizes the stored license and trial start', () => {
     const payload = { v: 1, id: 'lic-1', edition: 'pro', name: 'QA', seats: 1, iat: 100, exp: 200 };
-    const key = `FF1-${Buffer.from(JSON.stringify(payload)).toString('base64url')}.c2ln`;
+    const key = `DD1-${Buffer.from(JSON.stringify(payload)).toString('base64url')}.c2ln`;
     const settings = sanitizeSettings({ license: { key, edition: 'pro', exp: 200, payload } }, knownProfile);
     expect(settings.license).toEqual({ key, edition: 'pro', exp: 200, payload });
     expect(sanitizeSettings({ license: { key: 'not-a-key', edition: 'pro', exp: 200, payload } }, knownProfile).license).toBeNull();
@@ -267,7 +306,7 @@ describe('settings storage (local only)', () => {
     };
     await saveLastReport(area, report);
     expect(await loadLastReport(area)).toEqual(report);
-    area.data['fillforge:lastReport'] = { hello: 'world' };
+    area.data['dummydeck:lastReport'] = { hello: 'world' };
     expect(await loadLastReport(area)).toBeNull();
   });
 });

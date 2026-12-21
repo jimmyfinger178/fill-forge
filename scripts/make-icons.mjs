@@ -1,4 +1,4 @@
-// Generates FillForge icons (16/32/48/128 px PNG) without external dependencies.
+// Generates Dummy Deck icons (16/32/48/128 px PNG) without external dependencies.
 // Run: npm run icons
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -90,26 +90,23 @@ function sample(x, y) {
   let g = mix(56, 165, t);
   let b = mix(202, 233, t);
 
-  const isGlyph =
-    insideRect(x, y, 0.27, 0.24, 0.39, 0.78) ||
-    insideRect(x, y, 0.27, 0.24, 0.69, 0.36) ||
-    insideRect(x, y, 0.27, 0.45, 0.61, 0.57) ||
-    distToSegment(x, y, 0.5, 0.68, 0.6, 0.78) <= 0.045 ||
-    distToSegment(x, y, 0.6, 0.78, 0.8, 0.54) <= 0.045;
+  // Neutral mark: a form field outline with a check mark (no brand letter).
+  const fieldOuter = insideRect(x, y, 0.24, 0.26, 0.76, 0.74);
+  const fieldInner = insideRect(x, y, 0.3, 0.32, 0.7, 0.68);
+  const fieldLine = insideRect(x, y, 0.34, 0.39, 0.66, 0.445);
+  const fieldOutline = fieldOuter && !fieldInner;
+  const onCheck =
+    distToSegment(x, y, 0.38, 0.57, 0.46, 0.65) <= 0.042 ||
+    distToSegment(x, y, 0.46, 0.65, 0.65, 0.46) <= 0.042;
 
-  if (isGlyph) {
-    const onCheck =
-      distToSegment(x, y, 0.5, 0.68, 0.6, 0.78) <= 0.045 ||
-      distToSegment(x, y, 0.6, 0.78, 0.8, 0.54) <= 0.045;
-    if (onCheck) {
-      r = 251;
-      g = 191;
-      b = 36;
-    } else {
-      r = 255;
-      g = 255;
-      b = 255;
-    }
+  if (onCheck) {
+    r = 251;
+    g = 191;
+    b = 36;
+  } else if (fieldOutline || fieldLine) {
+    r = 255;
+    g = 255;
+    b = 255;
   }
   return [r, g, b, 1];
 }

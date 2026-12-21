@@ -1,7 +1,7 @@
 // Builds the unpacked extension into dist/.
 // Usage: node scripts/build.mjs
-// Env: FILLFORGE_OUTDIR - output directory (default: dist)
-//      FILLFORGE_MANIFEST - path to a manifest template (default: src/manifest.json)
+// Env: DUMMYDECK_OUTDIR - output directory (default: dist)
+//      DUMMYDECK_MANIFEST - path to a manifest template (default: src/manifest.json)
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -11,8 +11,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** @param {{ outDir?: string, manifestPath?: string }} [options] */
 export async function buildExtension(options = {}) {
-  const outDir = resolve(root, options.outDir ?? process.env.FILLFORGE_OUTDIR ?? 'dist');
-  const manifestPath = resolve(root, options.manifestPath ?? process.env.FILLFORGE_MANIFEST ?? 'src/manifest.json');
+  const outDir = resolve(root, options.outDir ?? process.env.DUMMYDECK_OUTDIR ?? 'dist');
+  const manifestPath = resolve(root, options.manifestPath ?? process.env.DUMMYDECK_MANIFEST ?? 'src/manifest.json');
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 
   await rm(outDir, { recursive: true, force: true });

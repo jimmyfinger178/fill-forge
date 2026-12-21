@@ -72,6 +72,6 @@ if (isMain) {
   const server = await startServer();
   const address = server.address();
   const actualPort = typeof address === 'object' && address ? address.port : 4173;
-  console.log(`FillForge demo server: http://127.0.0.1:${actualPort}/demo/`);
+  console.log(`Dummy Deck demo server: http://127.0.0.1:${actualPort}/demo/`);
   console.log('Press Ctrl+C to stop.');
 }

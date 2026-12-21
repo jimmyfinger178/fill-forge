@@ -53,7 +53,7 @@ function genPlan(profileId: string, seed: string, type: DataType, overrides: Par
   const hint: Partial<FieldDescriptor> = { key: '0:field', name: type };
   if (type === 'password') hint.inputType = 'password';
   if (type === 'number') hint.inputType = 'number';
-  if (type === 'date') hint.inputType = 'date';
+  if (type === 'date' || type === 'time' || type === 'month' || type === 'range' || type === 'color') hint.inputType = type;
   if (type === 'text') hint.name = 'comment';
   if (type === 'textarea') hint.control = 'textarea';
   if (type === 'usRouting') hint.name = 'routing_number';
@@ -103,7 +103,7 @@ describe('catalog integrity', () => {
   });
 
   it('seed validation accepts safe seeds and rejects the rest', () => {
-    expect(isValidSeed('fillforge')).toBe(true);
+    expect(isValidSeed('dummydeck')).toBe(true);
     expect(isValidSeed('Seed_123-abc')).toBe(true);
     expect(isValidSeed('')).toBe(false);
     expect(isValidSeed('a'.repeat(65))).toBe(false);

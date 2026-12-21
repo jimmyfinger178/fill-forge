@@ -6,7 +6,7 @@
 import type { FieldReport, FillReport, FillStatus, ReasonCode } from '../shared/result';
 import { REASON_TEXT } from '../shared/reasons.ru';
 
-export const REPORT_EXPORT_FORMAT = 'fillforge.report/v1';
+export const REPORT_EXPORT_FORMAT = 'dummydeck.report/v1';
 export type ReportExportFormat = 'json' | 'csv';
 
 export const CSV_COLUMNS = ['fieldKey', 'label', 'dataType', 'status', 'reason', 'detail', 'frame', 'source'] as const;
@@ -77,7 +77,7 @@ export function sanitizeReportForExport(report: FillReport): FillReport {
   };
 }
 
-/** Serializes a report as pretty JSON of the "fillforge.report/v1" envelope. */
+/** Serializes a report as pretty JSON of the "dummydeck.report/v1" envelope. */
 export function reportToJson(report: FillReport, nowMs: number = Date.now()): string {
   const clean = sanitizeReportForExport(report);
   const exportedAt = new Date(nowMs);
@@ -128,7 +128,7 @@ export function safeHostForFilename(hostname: string): string {
 
 /** Builds the download filename; the hostname is reduced to safe filename characters. */
 export function reportFilename(report: FillReport, format: ReportExportFormat, nowMs: number = Date.now()): string {
-  return `fillforge-report-${safeHostForFilename(report.hostname)}-${fileTimestamp(nowMs)}.${format}`;
+  return `dummydeck-report-${safeHostForFilename(report.hostname)}-${fileTimestamp(nowMs)}.${format}`;
 }
 
 /** Saves text locally through a Blob URL and a programmatic anchor click. */

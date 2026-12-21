@@ -76,7 +76,8 @@ p {
   background: linear-gradient(135deg, #4338ca, #0ea5e9);
   color: #fff;
   font-weight: 800;
-  font-size: 19px;
+  font-size: 13px;
+  letter-spacing: -0.5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

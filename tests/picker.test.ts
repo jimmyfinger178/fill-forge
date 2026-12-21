@@ -34,7 +34,7 @@ function fire(el: Element, type: string, init: Record<string, unknown> = {}): Ev
 
 afterEach(() => {
   resetBody();
-  document.querySelectorAll('[data-fillforge-ui]').forEach((el) => el.remove());
+  document.querySelectorAll('[data-dummydeck-ui]').forEach((el) => el.remove());
 });
 
 describe('picker: overlay and rule creation', () => {
@@ -49,7 +49,7 @@ describe('picker: overlay and rule creation', () => {
 
     const saveRule = vi.fn(async (_rule: FieldRule) => ({ ok: true as const }));
     const picker = startFieldPicker({ doc: document, hostname: 'pick.test', catalog: createCatalog(), saveRule });
-    expect(picker.host.getAttribute('data-fillforge-ui')).toBe('picker');
+    expect(picker.host.getAttribute('data-dummydeck-ui')).toBe('picker');
     const { shadow, hint, panel } = pickerParts(picker.host);
     expect(panel.style.display).toBe('none');
     expect(hint.textContent ?? '').toContain('Кликните по полю');
@@ -72,7 +72,7 @@ describe('picker: overlay and rule creation', () => {
     expect(panel.style.display).toBe('none');
 
     picker.dispose();
-    expect(document.querySelector('[data-fillforge-ui]')).toBeNull();
+    expect(document.querySelector('[data-dummydeck-ui]')).toBeNull();
     // Listeners are cleaned up: the link works normally again.
     link.click();
     expect(onLinkClick).toHaveBeenCalledTimes(1);
@@ -231,7 +231,7 @@ describe('picker: overlay and rule creation', () => {
     const first = startFieldPicker({ doc: document, hostname: 'pick.test', catalog: createCatalog(), saveRule: async () => ({ ok: true }) });
     const second = startFieldPicker({ doc: document, hostname: 'pick.test', catalog: createCatalog(), saveRule: async () => ({ ok: true }) });
     expect(first.host.isConnected).toBe(false);
-    expect(document.querySelectorAll('[data-fillforge-ui="picker"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-dummydeck-ui="picker"]')).toHaveLength(1);
     expect(second.host.isConnected).toBe(true);
     // Only the second picker is active: one interception, not two.
     const ev = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true });

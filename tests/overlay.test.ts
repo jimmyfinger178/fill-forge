@@ -12,19 +12,19 @@ describe('overlay: test-data badge', () => {
     expect(badge.host.shadowRoot).not.toBeNull();
     const text = badge.host.shadowRoot?.textContent ?? '';
     expect(text).toContain('ТЕСТОВЫЕ ДАННЫЕ');
-    expect(text).toContain('FillForge');
+    expect(text).toContain('Dummy Deck');
     // No page-injected markup: only plain elements created by the overlay.
     expect(badge.host.shadowRoot?.querySelector('script')).toBeNull();
-    badge.setBadge('ТЕСТОВЫЕ ДАННЫЕ · FillForge — заполнение…');
+    badge.setBadge('ТЕСТОВЫЕ ДАННЫЕ · Dummy Deck — заполнение…');
     expect(badge.host.shadowRoot?.textContent ?? '').toContain('заполнение');
     badge.dispose();
-    expect(document.querySelector('[data-fillforge-ui]')).toBeNull();
+    expect(document.querySelector('[data-dummydeck-ui]')).toBeNull();
   });
 
   it('replaces a previous overlay instead of stacking hosts', () => {
     const first = mountBadge(document);
     const second = mountBadge(document);
-    expect(document.querySelectorAll('[data-fillforge-ui]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-dummydeck-ui]')).toHaveLength(1);
     second.dispose();
     void first;
   });
@@ -49,7 +49,7 @@ describe('overlay: on-page confirmation', () => {
     buttons[0]?.click();
     expect(confirmed).toBe(0);
     expect(canceled).toBe(1);
-    expect(document.querySelector('[data-fillforge-ui]')).toBeNull();
+    expect(document.querySelector('[data-dummydeck-ui]')).toBeNull();
   });
 
   it('confirms only after clicking the confirm button and closes itself', () => {
@@ -66,6 +66,6 @@ describe('overlay: on-page confirmation', () => {
     const confirm = Array.from(shadow?.querySelectorAll('button') ?? []).find((b) => b.textContent?.startsWith('Подтвердить'));
     confirm?.click();
     expect(confirmed).toBe(1);
-    expect(document.querySelector('[data-fillforge-ui]')).toBeNull();
+    expect(document.querySelector('[data-dummydeck-ui]')).toBeNull();
   });
 });

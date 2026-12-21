@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FillForge offline fixture — two credit card forms (Small / Large)</title>
+    <title>Dummy Deck offline fixture — two credit card forms (Small / Large)</title>
     <style>
       body { font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; margin: 24px; background: #f4f6fb; color: #172033; }
       .card { max-width: 560px; background: #fff; border: 1px solid #d9dfea; border-radius: 12px; padding: 18px 20px; }
@@ -40,7 +40,7 @@
         <span class="note" id="fixture-counter" data-count="0">Submit attempts: 0</span>
       </form>
 
-      <p class="note">Offline fixture with own markup. Both forms ask for the same card: FillForge must write the same persona card into both.</p>
+      <p class="note">Offline fixture with own markup. Both forms ask for the same card: Dummy Deck must write the same persona card into both.</p>
     </div>
     <script>
       (function () {
@@ -62,7 +62,7 @@
             form.addEventListener('reset', function () { bump('reset'); });
           })(forms[i]);
         }
-        window.__fillForgeFixture = { get submitAttempts() { return attempts; } };
+        window.__dummyDeckFixture = { get submitAttempts() { return attempts; } };
       })();
     </script>
   </body>

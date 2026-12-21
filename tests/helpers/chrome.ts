@@ -108,6 +108,9 @@ export function installChromeMock(options: ChromeMockOptions = {}): ChromeMock {
       create: vi.fn(),
       onClicked: { addListener: vi.fn() },
     },
+    commands: {
+      onCommand: { addListener: vi.fn() },
+    },
   };
 
   (globalThis as unknown as { chrome?: unknown }).chrome = chromeMock;

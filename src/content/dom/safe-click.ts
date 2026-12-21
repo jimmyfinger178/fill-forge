@@ -1,4 +1,4 @@
-// Safe clicking. FillForge never clicks native submit/reset controls, links or plain buttons.
+// Safe clicking. Dummy Deck never clicks native submit/reset controls, links or plain buttons.
 // Only explicit custom-widget triggers (role=combobox / aria-haspopup) and listbox options
 // (role=option/menuitem/treeitem) may be clicked.
 
@@ -59,7 +59,7 @@ export function isClickRefused(el: Element): boolean {
 export function safeClick(el: Element): void {
   const refusal = clickRefusal(el);
   if (refusal !== null) {
-    throw new Error(`FillForge не нажимает такие элементы (${refusal})`);
+    throw new Error(`Dummy Deck не нажимает такие элементы (${refusal})`);
   }
   const click = (el as HTMLElement).click;
   if (typeof click !== 'function') throw new Error('Элемент не поддерживает клик');

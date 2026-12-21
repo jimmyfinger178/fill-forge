@@ -289,7 +289,7 @@ async function main() {
   }
 
   // ---- Private key material audit ----
-  // 1) src/ and dist/ must never contain private keys (public keys and the FF1- format are fine).
+  // 1) src/ and dist/ must never contain private keys (public keys and the DD1- format are fine).
   for (const file of srcFiles) {
     const rel = toPosix(relative(root, file));
     const source = await readFile(file, 'utf8');
